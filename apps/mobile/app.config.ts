@@ -18,6 +18,9 @@ import { version } from './package.json'
 
 const IS_DEV = process.env.APP_VARIANT === 'development'
 const IS_PREVIEW = process.env.APP_VARIANT === 'preview'
+// 只有拿到 Sentry 凭据时才启用原生符号上传；fork 上自建构建没有 token，
+// 打开 Gradle 插件会让 sentry-cli 直接以非零码退出，整个 release 构建失败。
+const SENTRY_NATIVE_UPLOAD = Boolean(process.env.SENTRY_AUTH_TOKEN)
 const UPDATE_SERVER_URL = 'https://updates.bbplayer.roitium.com'
 const APP_ICON = './assets/images/icon.png'
 
@@ -170,6 +173,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
 					url: 'https://sentry.io/',
 					project: 'bbplayer',
 					organization: 'roitium',
+					// 没有 SENTRY_AUTH_TOKEN（fork 自建构建）时关闭自动上传，
+					// 但保留 Gradle 插件本身，否则 withSentryLogcat 找不到 tracingInstrumentation。
+					disableAutoUpload: !SENTRY_NATIVE_UPLOAD,
 					experimental_android: {
 						enableAndroidGradlePlugin: true,
 						uploadNativeSymbols: true,
