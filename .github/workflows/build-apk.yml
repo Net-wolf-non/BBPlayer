@@ -1,0 +1,76 @@
+name: Build APK
+
+# 自建构建流水线：不依赖 EAS / Expo 账号，直接 prebuild + Gradle。
+# 原仓库的 build-test.yml 使用 blacksmith 托管 runner 与 EAS local build，
+# 在个人 fork 上既没有 runner 也没有对应 Expo 项目的权限，故单独提供这一条。
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - dev
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      APP_VARIANT: production
+      ABI_FILTERS: arm64-v8a
+      EXPO_NO_TELEMETRY: '1'
+      GRADLE_OPTS: '-Dorg.gradle.jvmargs=-Xmx6g -Dorg.gradle.daemon=false'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          # app.config.ts 用 git rev-list --count HEAD 生成 versionCode，需要完整历史
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Expo prebuild (android)
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --clean --no-install
+
+      - name: Gradle assembleRelease
+        working-directory: apps/mobile/android
+        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Collect APK
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          find apps/mobile/android/app/build/outputs/apk -name '*.apk' -exec cp {} "$RUNNER_TEMP/out/" \;
+          ls -lh "$RUNNER_TEMP/out"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: bbplayer-apk
+          path: ${{ runner.temp }}/out/*.apk
+          if-no-files-found: error
+          retention-days: 14

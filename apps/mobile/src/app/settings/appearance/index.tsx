@@ -81,12 +81,12 @@ export default function AppearanceSettingsPage() {
 				/>
 				<View style={styles.settingRow}>
 					<View style={styles.settingTextContainer}>
-						<Text>纯白背景</Text>
+						<Text>白底黑字</Text>
 						<Text
 							variant='bodySmall'
 							style={{ color: colors.onSurfaceVariant }}
 						>
-							仅用于墨水屏
+							纯白底 + 纯黑字，关闭动态配色；适合墨水屏
 						</Text>
 					</View>
 					<UniversalSwitch
