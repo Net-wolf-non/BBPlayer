@@ -14,7 +14,6 @@ import {
 	usePlaylistLists,
 	useSearchPlaylists,
 } from '@/hooks/queries/db/playlist'
-import useAppStore from '@/hooks/stores/useAppStore'
 import { useModalStore } from '@/hooks/stores/useModalStore'
 import { useMenuActions } from '@/hooks/ui/useMenuActions'
 import type { Playlist } from '@/types/core/media'
@@ -41,11 +40,9 @@ const MERGE_PLAYLIST_ICON = Icon.select({
 	android: import('@expo/material-symbols/merge.xml'),
 })
 
-const renderPlaylistItem = ({
-	item,
-}: {
-	item: Playlist & { isToView?: boolean }
-}) => <LocalPlaylistItem item={item} />
+const renderPlaylistItem = ({ item }: { item: Playlist }) => (
+	<LocalPlaylistItem item={item} />
+)
 
 const LocalPlaylistListComponent = memo(() => {
 	const { colors } = useTheme()
@@ -55,7 +52,6 @@ const LocalPlaylistListComponent = memo(() => {
 	const [searchQuery, setSearchQuery] = useState('')
 	const deferredSearchQuery = useDeferredValue(searchQuery)
 	const openModal = useModalStore((state) => state.open)
-	const hasBilibiliCookie = useAppStore((state) => state.hasBilibiliCookie)
 
 	const {
 		data: playlists,
@@ -72,28 +68,8 @@ const LocalPlaylistListComponent = memo(() => {
 			return searchResults ?? []
 		}
 
-		if (!playlists) return []
-
-		if (!hasBilibiliCookie()) return playlists
-
-		return [
-			{
-				id: 1145141919810,
-				title: '稍后再看',
-				author: null,
-				description: null,
-				coverUrl: null,
-				itemCount: 0,
-				type: 'favorite',
-				remoteSyncId: null,
-				lastSyncedAt: null,
-				createdAt: new Date(),
-				updatedAt: new Date(),
-				isToView: true,
-			},
-			...playlists,
-		] as (Playlist & { isToView?: boolean })[]
-	}, [hasBilibiliCookie, playlists, deferredSearchQuery, searchResults])
+		return playlists
+	}, [playlists, deferredSearchQuery, searchResults])
 
 	const keyExtractor = useCallback((item: Playlist) => item.id.toString(), [])
 

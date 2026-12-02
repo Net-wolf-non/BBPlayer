@@ -8,10 +8,8 @@ import { SceneMap, TabBar, TabView } from 'react-native-tab-view'
 
 import NativeTabPage from '@/components/NativeTabPage'
 import SkinAppbarBackground from '@/components/navigation/SkinAppbarBackground'
-import CollectionListComponent from '@/features/library/collection/CollectionList'
 import FavoriteFolderListComponent from '@/features/library/favorite/FavoriteFolderList'
 import LocalPlaylistListComponent from '@/features/library/local/LocalPlaylistList'
-import MultiPageVideosListComponent from '@/features/library/multipage/MultiPageVideosList'
 import { YearInReviewBanner } from '@/features/yearInReview/YearInReviewBanner'
 import useSkinForegroundColor from '@/hooks/theme/useSkinForegroundColor'
 import { useResponsiveLayout } from '@/hooks/ui/useResponsiveLayout'
@@ -20,22 +18,16 @@ import { markPerfInteractive } from '@/lib/performance'
 const renderScene = SceneMap({
 	local: LocalPlaylistListComponent,
 	favorite: FavoriteFolderListComponent,
-	collection: CollectionListComponent,
-	multiPage: MultiPageVideosListComponent,
 })
 
 const routes = [
 	{ key: 'local', title: '播放列表', testID: 'library-tab-local' },
 	{ key: 'favorite', title: '收藏夹' },
-	{ key: 'collection', title: '合集' },
-	{ key: 'multiPage', title: '分 p' },
 ]
 
 export enum Tabs {
 	Local = 0,
 	Favorite = 1,
-	Collection = 2,
-	MultiPage = 3,
 }
 
 function LibraryContent() {
@@ -128,24 +120,6 @@ function LibraryContent() {
 									name={
 										focused ? 'star-box-multiple' : 'star-box-multiple-outline'
 									}
-									size={size}
-									color={color}
-								/>
-							),
-						},
-						collection: {
-							icon: ({ focused, color, size }) => (
-								<Icon
-									name={focused ? 'folder' : 'folder-outline'}
-									size={size}
-									color={color}
-								/>
-							),
-						},
-						multiPage: {
-							icon: ({ focused, color, size }) => (
-								<Icon
-									name={focused ? 'folder-play' : 'folder-play-outline'}
 									size={size}
 									color={color}
 								/>
