@@ -63,11 +63,7 @@ export function buildPureWhitePaperColors(): MD3Colors {
 		scrim: '#000000',
 		backdrop: 'rgba(0, 0, 0, 0.4)',
 
-<<<<<<< HEAD
-		// 层次全部交给描边与灰阶，elevation 不再加白
-=======
 		// 层次交给描边与极浅灰阶：背景保持纯白，容器用 2~3 级灰差拉开。
->>>>>>> 9cdd9d2 (feat(mobile): 悬浮液态玻璃底栏 + 底栏设置页)
 		elevation: {
 			level0: 'transparent',
 			level1: '#FBFBFB',
