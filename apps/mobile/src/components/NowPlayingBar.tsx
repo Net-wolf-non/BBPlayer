@@ -34,6 +34,7 @@ import { scheduleOnRN } from 'react-native-worklets'
 import useCurrentTrack from '@/hooks/player/useCurrentTrack'
 import useSmoothProgress from '@/hooks/player/useSmoothProgress'
 import useStablePlaybackIndicator from '@/hooks/player/useStablePlaybackIndicator'
+import { useCustomTabBarMetrics } from '@/components/navigation/CustomTabBarContext'
 import {
 	nowPlayingBarStore$,
 	shouldHideNowPlayingBar,
@@ -162,6 +163,7 @@ const NowPlayingBarContent = memo(function NowPlayingBarContent() {
 
 	const nowPlayingBarStyle = useAppStore((s) => s.settings.nowPlayingBarStyle)
 	const pureWhiteBackground = useAppStore((s) => s.settings.pureWhiteBackground)
+	const customTabBar = useCustomTabBarMetrics()
 
 	const finalPlayingIndicator = isPlaying ? 'pause' : 'play'
 
@@ -279,9 +281,14 @@ const NowPlayingBarContent = memo(function NowPlayingBarContent() {
 	// 根级覆盖层使用原生 Tab 栏的完整高度，安全区只补一次。
 	const isDocked = nowPlayingBarStyle === 'bottom' && Platform.OS !== 'ios'
 
-	const bottomMargin = isDocked
-		? bottomBarHeight
-		: Math.max(bottomBarHeight, insets.bottom) + 10
+	// 自绘底栏的占用高度已包含安全区，不能套用原来那套 max(高度, inset) 公式。
+	const bottomMargin = customTabBar.enabled
+		? bottomBarHeight > 0
+			? bottomBarHeight + 8
+			: insets.bottom + 10
+		: isDocked
+			? bottomBarHeight
+			: Math.max(bottomBarHeight, insets.bottom) + 10
 
 	const bottomPadding = isDocked && bottomBarHeight === 0 ? insets.bottom : 0
 

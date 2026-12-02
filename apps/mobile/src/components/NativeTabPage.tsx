@@ -7,6 +7,7 @@ import { useTheme } from 'react-native-paper'
 import { SafeAreaView } from 'react-native-screens/experimental'
 
 import { ScreenErrorBoundary } from '@/components/error-boundary'
+import { useCustomTabBarMetrics, TAB_BAR_FLOAT_GAP } from '@/components/navigation/CustomTabBarContext'
 import { useNowPlayingBar } from '@/hooks/ui/useNowPlayingBar'
 import { NativeTabRailWidthContext } from '@/hooks/ui/useResponsiveLayout'
 
@@ -32,6 +33,7 @@ export default function NativeTabPage({
 	if (isFocused && !visited) setVisited(true)
 
 	const railWidth = useContext(NativeTabRailWidthContext)
+	const customTabBar = useCustomTabBarMetrics()
 	const contentRef = useRef<ViewInstance>(null)
 	const { height: windowHeight } = useWindowDimensions()
 	const [bottomTabBarHeight, setBottomTabBarHeight] = useState(0)
@@ -50,7 +52,15 @@ export default function NativeTabPage({
 	)
 	// A side rail has no bottom tab bar. Let the docked player's background
 	// cover the gesture area and apply its safe inset inside the player itself.
-	useNowPlayingBar(undefined, railWidth > 0 ? 0 : bottomTabBarHeight)
+	// 自绘底栏隐藏了原生栏，测量值恒为 0，改用上下文提供的占用高度。
+	useNowPlayingBar(
+		undefined,
+		railWidth > 0
+			? 0
+			: customTabBar.enabled
+				? customTabBar.occupiedHeight
+				: bottomTabBarHeight,
+	)
 
 	return (
 		<SafeAreaView
@@ -61,7 +71,14 @@ export default function NativeTabPage({
 			<View
 				ref={contentRef}
 				collapsable={false}
-				style={styles.container}
+				style={[
+					styles.container,
+					// 原生栏隐藏后内容区会铺到屏幕底部，这里补出悬浮栏的高度，
+					// 避免列表最后几项被底栏压住（SafeAreaView 已处理安全区）。
+					customTabBar.enabled && {
+						paddingBottom: customTabBar.barHeight + TAB_BAR_FLOAT_GAP,
+					},
+				]}
 				onLayout={measureContent}
 			>
 				<ResponsiveContent>

@@ -11,6 +11,8 @@ import useSkinStore from '@/hooks/stores/useSkinStore'
 import useActiveSkin from '@/hooks/theme/useActiveSkin'
 import { NativeTabRailWidthContext } from '@/hooks/ui/useResponsiveLayout'
 
+import { useCustomTabBarMetrics } from '@/components/navigation/CustomTabBarContext'
+
 const searchIcon = MaterialIcon.getImageSourceSync('magnify', 24)
 const libraryIcon = MaterialIcon.getImageSourceSync('bookshelf', 24)
 const profileIcon = MaterialIcon.getImageSourceSync('account', 24)
@@ -99,6 +101,9 @@ export default function TabLayout() {
 	const activeSkinIndex = useSkinStore((state) => state.activeSkinIndex)
 	// 宽屏导航栏由根布局渲染；此时隐藏底部 Tab 栏。
 	const showRail = useContext(NativeTabRailWidthContext) > 0
+	// 自绘悬浮底栏接管时，同样隐藏原生底栏。
+	const customTabBar = useCustomTabBarMetrics()
+	const hideNativeTabBar = showRail || customTabBar.enabled
 
 	const icons = activeSkin?.skins[activeSkinIndex]?.tabBar.icons
 
@@ -117,7 +122,7 @@ export default function TabLayout() {
 	return (
 		<View style={styles.layout}>
 			<NativeTabs
-				hidden={showRail}
+				hidden={hideNativeTabBar}
 				tintColor={colors.primary}
 				backgroundColor={colors.elevation.level1}
 				iconColor={{

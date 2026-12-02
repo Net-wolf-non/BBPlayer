@@ -5,11 +5,12 @@ import {
 } from '@react-native-community/netinfo'
 import * as Sentry from '@sentry/react-native'
 import { focusManager, onlineManager } from '@tanstack/react-query'
+import { BlurTargetView } from 'expo-blur'
 import { AppMetricsRoot } from 'expo-app-metrics'
 import { router, Stack } from 'expo-router'
 import * as Updates from 'expo-updates'
 import { useEffect, useRef, useState } from 'react'
-import type { AppStateStatus } from 'react-native'
+import type { AppStateStatus, ViewInstance } from 'react-native'
 import { AppState, Platform, StyleSheet, View } from 'react-native'
 import { hide as hideBootSplash } from 'react-native-bootsplash'
 import { Text } from 'react-native-paper'
@@ -20,6 +21,10 @@ import { SilentErrorBoundary } from '@/components/error-boundary'
 import ResponsiveScreen from '@/components/layout/ResponsiveScreen'
 import { alert } from '@/components/modals/AlertModal'
 import PlayerQueueModal from '@/components/modals/PlayerQueueModal'
+import {
+	CustomTabBarProvider,
+} from '@/components/navigation/CustomTabBarContext'
+import FloatingTabBar from '@/components/navigation/FloatingTabBar'
 import {
 	NavigationRailOverlay,
 	NavigationRailProvider,
@@ -185,6 +190,8 @@ function settleNowPlayingBar(routeName: string) {
 function RootLayout() {
 	startStartupPhase('app.startup.root_mount')
 	const nativelyPoppingToRef = useRef<string | null>(null)
+	// 整棵导航树是玻璃底栏的模糊采样目标
+	const blurTargetRef = useRef<ViewInstance>(null)
 	const [isReady, setIsReady] = useState(false)
 
 	const { success: migrationsSuccess, error: migrationsError } =
@@ -288,6 +295,12 @@ function RootLayout() {
 		<View style={styles.appContainer}>
 			<AppProviders>
 				<NavigationRailProvider>
+					<CustomTabBarProvider>
+						<BlurTargetView
+							ref={blurTargetRef}
+							collapsable={false}
+							style={styles.appContainer}
+						>
 					{migrationsSuccess && isReady ? (
 						<Stack
 							screenLayout={({ children, route }) => (
@@ -490,6 +503,11 @@ function RootLayout() {
 					>
 						<NowPlayingBar />
 					</SilentErrorBoundary>
+					</BlurTargetView>
+					<SilentErrorBoundary name='overlay.tab_bar'>
+						<FloatingTabBar blurTarget={blurTargetRef} />
+					</SilentErrorBoundary>
+				</CustomTabBarProvider>
 				</NavigationRailProvider>
 			</AppProviders>
 			<AnimatedBootSplash ready={isReady && migrationsSuccess} />

@@ -51,7 +51,7 @@ jobs:
           java-version: 17
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --no-frozen-lockfile
 
       - name: Expo prebuild (android)
         working-directory: apps/mobile

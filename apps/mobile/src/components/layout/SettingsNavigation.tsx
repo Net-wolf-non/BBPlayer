@@ -12,6 +12,12 @@ export const SETTINGS_SECTIONS = [
 		icon: 'palette',
 	},
 	{
+		title: '底栏',
+		path: '/settings/bottombar',
+		route: 'bottombar',
+		icon: 'dock-bottom',
+	},
+	{
 		title: '播放',
 		path: '/settings/playback',
 		route: 'playback',

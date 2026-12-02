@@ -1,5 +1,14 @@
 import type { Result } from 'neverthrow'
 
+export type TabBarItemId = 'search' | 'library' | 'my'
+
+export interface TabBarItemSetting {
+	id: TabBarItemId
+	visible: boolean
+}
+
+export type TabBarStyle = 'glass' | 'floating' | 'native'
+
 interface Settings {
 	defaultPlayerMode: 'music' | 'podcast'
 	podcastSubtitleLanguage?: string
@@ -9,6 +18,20 @@ interface Settings {
 	playerBackgroundStyle: 'gradient' | 'fluid'
 	pureWhiteBackground: boolean
 	nowPlayingBarStyle: 'float' | 'bottom'
+	/** 底部导航样式：液态玻璃 / 悬浮纯色 / 系统原生 */
+	tabBarStyle: TabBarStyle
+	/** 玻璃模糊强度 0–100 */
+	tabBarBlurIntensity: number
+	/** 玻璃底色不透明度 0.2–0.9 */
+	tabBarTintOpacity: number
+	/** 圆角 20–32 */
+	tabBarCornerRadius: number
+	/** 左右悬浮间距 8–24 */
+	tabBarMargin: number
+	/** 是否显示文字标签 */
+	tabBarShowLabels: boolean
+	/** 底栏项目顺序与显隐（顺序即显示顺序） */
+	tabBarItems: TabBarItemSetting[]
 	lyricSource: 'auto' | 'netease' | 'qqmusic' | 'kugou'
 	enableVerbatimLyrics: boolean
 	enableAppleStyleLyrics: boolean // 实验性，仅 Android

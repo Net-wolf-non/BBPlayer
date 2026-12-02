@@ -58,6 +58,24 @@ export default function SettingsPage() {
 					/>
 					<Divider style={styles.divider} />
 					<List.Item
+						title='底栏'
+						description='悬浮玻璃样式、模糊强度、项目排序与显示'
+						left={(props) => (
+							<List.Icon
+								{...props}
+								icon='dock-bottom'
+							/>
+						)}
+						right={(props) => (
+							<List.Icon
+								{...props}
+								icon='chevron-right'
+							/>
+						)}
+						onPress={() => router.navigate('/settings/bottombar')}
+					/>
+					<Divider style={styles.divider} />
+					<List.Item
 						title='播放'
 						testID='settings-playback'
 						description='播放行为、启动行为、音效'
