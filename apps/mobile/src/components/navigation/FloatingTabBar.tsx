@@ -88,13 +88,24 @@ function FloatingTabBarInner({
 	const skinIcons = activeSkin?.skins[activeSkinIndex]?.tabBar.icons
 
 	const [barWidth, setBarWidth] = useState(0)
+	// BlurTargetView 的 ref 在首帧还没挂上，这时创建 BlurView 会拿到空目标导致原生崩溃。
+	const [blurReady, setBlurReady] = useState(false)
+
+	useEffect(() => {
+		const frame = requestAnimationFrame(() => setBlurReady(true))
+
+		return () => cancelAnimationFrame(frame)
+	}, [])
 
 	const visibleItems = useMemo(
-		() => items.filter((item) => item.visible),
+		() =>
+			(Array.isArray(items) ? items : []).filter(
+				(item) => item?.visible && TAB_DEFS[item.id],
+			),
 		[items],
 	)
 
-	const activeId: TabBarItemId =
+	const routeId: TabBarItemId =
 		pathname === '/'
 			? 'search'
 			: pathname.startsWith('/library')
@@ -103,10 +114,8 @@ function FloatingTabBarInner({
 					? 'my'
 					: 'search'
 
-	const activeIndex = Math.max(
-		0,
-		visibleItems.findIndex((item) => item.id === activeId),
-	)
+	const rawIndex = visibleItems.findIndex((item) => item.id === routeId)
+	const activeIndex = rawIndex >= 0 ? rawIndex : 0
 
 	const libraryTab =
 		/^\/library\/([^/]+)/.exec(pathname)?.[1] ?? '0'
@@ -118,14 +127,19 @@ function FloatingTabBarInner({
 	}, [activeIndex, progress])
 
 	const itemWidth =
-		barWidth > 0 ? (barWidth - 16) / Math.max(visibleItems.length, 1) : 0
+		barWidth > 16 ? (barWidth - 16) / Math.max(visibleItems.length, 1) : 0
 
 	const pillStyle = useAnimatedStyle(() => ({
 		transform: [{ translateX: progress.value * itemWidth }],
 	}))
 
+	// 强度 0 时 dimezis 模糊半径非法，原生直接抛异常；这里降到「不渲染模糊」。
+	const blurRadius = Math.max(0, Math.min(100, Math.round(blurIntensity)))
+	const tintAlpha = Math.max(0.15, Math.min(0.9, tintOpacity))
+
 	const isMono = pureWhiteBackground
 	const isGlass = tabBarStyle === 'glass' && !isMono
+	const showBlur = isGlass && blurReady && blurRadius > 0
 
 	const tokens = useMemo(() => {
 		if (isMono) {
@@ -142,12 +156,11 @@ function FloatingTabBarInner({
 		}
 
 		return {
-			background:
-				tabBarStyle === 'glass'
-					? dark
-						? `rgba(20, 20, 22, ${tintOpacity})`
-						: `rgba(255, 255, 255, ${tintOpacity})`
-					: colors.elevation.level2,
+			background: isGlass
+				? dark
+					? `rgba(20, 20, 22, ${showBlur ? tintAlpha : Math.max(0.7, tintAlpha)})`
+					: `rgba(255, 255, 255, ${showBlur ? tintAlpha : Math.max(0.7, tintAlpha)})`
+				: colors.elevation.level2,
 			border: dark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(0, 0, 0, 0.06)',
 			shadowOpacity: 0.18,
 			elevation: 12,
@@ -169,18 +182,24 @@ function FloatingTabBarInner({
 						string,
 					]),
 		}
-	}, [isMono, tabBarStyle, dark, tintOpacity, colors])
+	}, [isMono, isGlass, showBlur, tintAlpha, dark, colors])
 
 	const go = (id: TabBarItemId) => {
-		if (router.canDismiss()) router.dismissAll()
+		try {
+			if (router.canDismiss()) router.dismissAll()
 
-		if (id === 'library') {
-			router.navigate(`/library/${libraryTab}` as never)
-			return
+			if (id === 'library') {
+				router.navigate(`/library/${libraryTab}` as never)
+				return
+			}
+
+			router.navigate((id === 'search' ? '/' : '/my') as never)
+		} catch {
+			// 导航状态异常时宁可不动，也不要让底栏点击把整个应用带崩。
 		}
-
-		router.navigate((id === 'search' ? '/' : '/my') as never)
 	}
+
+	if (visibleItems.length === 0) return null
 
 	return (
 		<RNView
@@ -208,11 +227,11 @@ function FloatingTabBarInner({
 					pointerEvents='none'
 					style={[StyleSheet.absoluteFill, { borderRadius: metrics.radius, overflow: 'hidden' }]}
 				>
-					{isGlass && (
+					{showBlur && (
 						<BlurView
 							blurTarget={blurTarget}
 							blurMethod='dimezisBlurView'
-							intensity={blurIntensity}
+							intensity={blurRadius}
 							tint={dark ? 'dark' : 'light'}
 							style={StyleSheet.absoluteFill}
 						/>
@@ -231,7 +250,7 @@ function FloatingTabBarInner({
 					style={styles.row}
 					onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}
 				>
-					{itemWidth > 0 && (
+					{itemWidth > 0 && rawIndex >= 0 && (
 						<Animated.View
 							pointerEvents='none'
 							style={[
@@ -247,7 +266,7 @@ function FloatingTabBarInner({
 
 					{visibleItems.map((item) => {
 						const def = TAB_DEFS[item.id]
-						const selected = item.id === activeId
+						const selected = item.id === routeId
 						const skin = skinIcons?.[def.skinKey]
 
 						return (
