@@ -1,4 +1,4 @@
-import { useIsPlaying, useSpectrumVisualizerEnabled } from '@bbplayer/orpheus'
+import { useIsPlaying } from '@bbplayer/orpheus'
 import { Computed } from '@legendapp/state/react'
 import type { ImageRef } from 'expo-image'
 import { Image } from 'expo-image'
@@ -51,7 +51,7 @@ export function TrackInfo({
 	const activeSkin = useActiveSkin()
 	const pureWhiteBackground = useAppStore((s) => s.settings.pureWhiteBackground)
 
-	const enableSpectrumVisualizer = useSpectrumVisualizerEnabled()
+	const enableSpectrumVisualizer = false
 
 	const { data: isThumbUp, isPending: isThumbUpPending } = useGetVideoIsThumbUp(
 		currentTrack?.source === 'bilibili'

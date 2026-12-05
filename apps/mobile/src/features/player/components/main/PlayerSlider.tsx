@@ -157,9 +157,10 @@ export function PlayerSlider({
 	const seekPosition = useSharedValue(0)
 	const isPlayingShared = useSharedValue(isPlaying)
 	const isNativeDragging = useSharedValue(false)
-	const animatedWaveHeight = useSharedValue(isPlaying ? 6 : 0)
-	const animatedWaveVelocity = useSharedValue(isPlaying ? 15 : 0)
-	const animatedWaveThickness = useSharedValue(3)
+	// 直条模式：波形高度固定为 0，只在拖动时加粗轨道做反馈
+	const flatWaveHeight = useSharedValue(0)
+	const flatWaveVelocity = useSharedValue(0)
+	const flatWaveThickness = useSharedValue(3)
 	const animatedTrackThickness = useSharedValue(3)
 	const lastChapterHaptic = useSharedValue(0)
 
@@ -243,27 +244,11 @@ export function PlayerSlider({
 				isPlayingShared.value,
 				isNativeDragging.value || isScrubbing.value,
 			] as const,
-		([playing, dragging]) => {
-			const shouldShowWave = playing && !dragging
-			const thickness = dragging ? 12 : 3
-			animatedWaveHeight.set(
-				withTiming(shouldShowWave ? 6 : 0, { duration: dragging ? 100 : 300 }),
-			)
-			animatedWaveVelocity.set(
-				withTiming(playing ? 15 : 0, { duration: playing ? 150 : 100 }),
-			)
-			animatedWaveThickness.set(withTiming(thickness, { duration: 200 }))
+		([, dragging]) => {
+			const thickness = dragging ? 6 : 3
 			animatedTrackThickness.set(withTiming(thickness, { duration: 200 }))
 		},
-		[
-			animatedTrackThickness,
-			animatedWaveHeight,
-			animatedWaveThickness,
-			animatedWaveVelocity,
-			isNativeDragging,
-			isScrubbing,
-			isPlayingShared,
-		],
+		[animatedTrackThickness, isNativeDragging, isScrubbing, isPlayingShared],
 	)
 
 	const progressFraction = useDerivedValue(() => {
@@ -437,10 +422,10 @@ export function PlayerSlider({
 			// bufferedProgress={bufferedFraction} 缓冲进度条在使用自定义 slider 时会出现一些样式问题，懒得修复了，反正音乐播放器不是很需要这个东西。
 			colors={sliderColors}
 			waveLength={30}
-			waveVelocity={animatedWaveVelocity}
+			waveVelocity={flatWaveVelocity}
 			waveDirection='head'
-			waveHeight={animatedWaveHeight}
-			waveThickness={animatedWaveThickness}
+			waveHeight={flatWaveHeight}
+			waveThickness={flatWaveThickness}
 			trackThickness={animatedTrackThickness}
 			thumbImageUri={sliderThumb?.normal}
 			thumbImageDragLeftUri={sliderThumb?.dragLeft}
