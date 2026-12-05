@@ -497,15 +497,15 @@ function RootLayout() {
 					>
 						<PlayerQueueModal />
 					</SilentErrorBoundary>
+					</BlurTargetView>
+					<SilentErrorBoundary name='overlay.tab_bar'>
+						<FloatingTabBar blurTarget={blurTargetRef} />
+					</SilentErrorBoundary>
 					<SilentErrorBoundary
 						name='overlay.now_playing_bar'
 						scope={ProjectScope.Player}
 					>
 						<NowPlayingBar />
-					</SilentErrorBoundary>
-					</BlurTargetView>
-					<SilentErrorBoundary name='overlay.tab_bar'>
-						<FloatingTabBar blurTarget={blurTargetRef} />
 					</SilentErrorBoundary>
 				</CustomTabBarProvider>
 				</NavigationRailProvider>
