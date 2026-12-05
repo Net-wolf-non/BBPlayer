@@ -313,7 +313,11 @@ export default ({ config }: ConfigContext): ExpoConfig => {
 			},
 		},
 		updates: {
-			enabled: true,
+			// 自编译分支必须关掉 OTA：否则启动时会拉上游官方 bundle（production 通道），
+			// 把我们所有本地改动整包替换掉，表现为「改的代码全部失效」。
+			enabled: false,
+			checkAutomatically: 'NEVER' as const,
+			fallbackToCacheTimeout: 0,
 			url: `${UPDATE_SERVER_URL}/api/manifest`,
 			requestHeaders: {
 				'expo-channel-name': UPDATE_CHANNEL,
