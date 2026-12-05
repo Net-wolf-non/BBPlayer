@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
 		alignItems: 'center',
 		justifyContent: 'space-between',
 	},
-	headerActions: { flexDirection: 'row', alignItems: 'center' },
+	headerActions: { flexDirection: 'row', alignItems: 'center', marginLeft: 'auto' },
 	content: { paddingHorizontal: 16 },
 	bold: { fontWeight: 'bold' },
 	accounts: { paddingBottom: 8 },

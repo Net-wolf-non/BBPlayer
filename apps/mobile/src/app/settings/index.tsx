@@ -163,7 +163,7 @@ export default function SettingsPage() {
 
 					<List.Item
 						title='通用'
-						description='更新、日志、调试'
+						description='启动行为、歌单同步'
 						left={(props) => (
 							<List.Icon
 								{...props}

@@ -407,6 +407,7 @@ export function PlayerSlider({
 			waveHeight={flatWaveHeight}
 			waveThickness={flatWaveThickness}
 			trackThickness={animatedTrackThickness}
+			thumbShape='circle'
 			// 统一成常规音乐播放器的圆形滑块，不再跟随皮肤贴图（皮肤多为竖胶囊）。
 			thumbImageUri={undefined}
 			thumbImageDragLeftUri={undefined}
