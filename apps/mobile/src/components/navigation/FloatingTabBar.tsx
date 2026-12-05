@@ -405,10 +405,15 @@ function FloatingTabBarInner({
 								{
 									width: itemWidth,
 									backgroundColor: isMono ? tokens.pill : 'transparent',
-									borderWidth: isMono ? 0 : StyleSheet.hairlineWidth,
+									borderWidth: isMono ? 0 : 1,
 									borderColor: dark
-										? 'rgba(255, 255, 255, 0.28)'
-										: 'rgba(255, 255, 255, 0.85)',
+										? 'rgba(255, 255, 255, 0.24)'
+										: 'rgba(60, 60, 67, 0.22)',
+									shadowColor: '#000000',
+									shadowOpacity: isMono ? 0 : 0.08,
+									shadowRadius: 5,
+									shadowOffset: { width: 0, height: 2 },
+									elevation: isMono ? 0 : 2,
 								},
 								pillStyle,
 							]}
@@ -433,8 +438,8 @@ function FloatingTabBarInner({
 											StyleSheet.absoluteFill,
 											{
 												backgroundColor: dark
-													? 'rgba(255, 255, 255, 0.08)'
-													: 'rgba(255, 255, 255, 0.24)',
+													? 'rgba(255, 255, 255, 0.06)'
+													: 'rgba(255, 255, 255, 0.16)',
 											},
 										]}
 									/>
@@ -452,6 +457,17 @@ function FloatingTabBarInner({
 										}
 										start={{ x: 0.1, y: 0 }}
 										end={{ x: 0.65, y: 1 }}
+										style={StyleSheet.absoluteFill}
+									/>
+									<LinearGradient
+										colors={[
+											'rgba(0, 0, 0, 0)',
+											dark
+												? 'rgba(0, 0, 0, 0.18)'
+												: 'rgba(0, 0, 0, 0.05)',
+										]}
+										start={{ x: 0.5, y: 0.55 }}
+										end={{ x: 0.5, y: 1 }}
 										style={StyleSheet.absoluteFill}
 									/>
 									<RNView style={styles.pillTopLight} />
