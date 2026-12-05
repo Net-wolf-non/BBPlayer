@@ -55,7 +55,7 @@ export default function BottomBarSettingsPage() {
 	const setSettings = useAppStore((state) => state.setSettings)
 
 	const isGlass = settings.tabBarStyle === 'glass'
-	const isMono = settings.pureWhiteBackground
+	const isMono = settings.tabBarStyle === 'floating'
 
 	const setStyle = (index: number) => {
 		const next = STYLE_OPTIONS[index] ?? 'glass'
@@ -197,7 +197,7 @@ export default function BottomBarSettingsPage() {
 					/>
 				</View>
 
-				{isGlass && !isMono && (
+				{isGlass && (
 					<>
 						<SettingsSectionTitle title='玻璃参数' />
 						<SliderRow
@@ -221,7 +221,7 @@ export default function BottomBarSettingsPage() {
 					</>
 				)}
 
-				{(isGlass || settings.tabBarStyle === 'floating') && !isMono && (
+				{(isGlass || settings.tabBarStyle === 'floating') && (
 					<>
 						<SliderRow
 							label='圆角'
@@ -299,7 +299,7 @@ export default function BottomBarSettingsPage() {
 						variant='bodySmall'
 						style={[styles.hint, { color: colors.onSurfaceVariant }]}
 					>
-						白底黑字模式下已关闭模糊、透明度与阴影，底栏固定为纯白实底 + 黑色描边。
+						「悬浮纯色」是实底样式：固定纯白 + 黑色描边，不模糊。想让底栏透出内容就选「液态玻璃」，两者互不影响。
 					</Text>
 				)}
 

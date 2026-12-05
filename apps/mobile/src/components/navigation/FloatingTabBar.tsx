@@ -93,9 +93,6 @@ function FloatingTabBarInner({
 	const tintOpacity = useAppStore((state) => state.settings.tabBarTintOpacity)
 	const showLabels = useAppStore((state) => state.settings.tabBarShowLabels)
 	const items = useAppStore((state) => state.settings.tabBarItems)
-	const pureWhiteBackground = useAppStore(
-		(state) => state.settings.pureWhiteBackground,
-	)
 
 	const activeSkin = useActiveSkin()
 	const activeSkinIndex = useSkinStore((state) => state.activeSkinIndex)
@@ -168,7 +165,7 @@ function FloatingTabBarInner({
 	const blurRadius = Math.max(0, Math.min(100, Math.round(blurIntensity)))
 	const tintAlpha = Math.max(0.15, Math.min(0.9, tintOpacity))
 
-	const isMono = pureWhiteBackground
+	const isMono = tabBarStyle === 'floating'
 	const isGlass = tabBarStyle === 'glass' && !isMono
 	const showBlur = isGlass && blurReady && blurRadius > 0
 
