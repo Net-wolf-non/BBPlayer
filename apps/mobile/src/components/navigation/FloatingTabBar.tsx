@@ -1,9 +1,10 @@
 import { BlurView } from 'expo-blur'
+import * as Haptics from 'expo-haptics'
 import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import { usePathname, useRouter, useSegments } from 'expo-router'
+import { memo, useEffect, useMemo, useState } from 'react'
 import type { ComponentRef, RefObject } from 'react'
-import { useEffect, useMemo, useState } from 'react'
 import { Pressable, StyleSheet, View as RNView, type View } from 'react-native'
 import { Icon, Text, useTheme } from 'react-native-paper'
 import Animated, {
@@ -35,7 +36,20 @@ const TAB_DEFS: Record<
 	my: { label: '我的', icon: 'account', skinKey: 'settings' },
 }
 
-const SPRING = { damping: 18, stiffness: 220, mass: 0.8 }
+/**
+ * 弹簧参数对照 Kyant0/AndroidLiquidGlass 的 DampedDragAnimation：
+ * - 指示器位移用欠阻尼，移动到位后会回弹一次（ζ≈0.59）
+ * - 按压缩放跟随更快、几乎不晃（ζ≈0.72）
+ * - 松手回落带一点过冲（ζ≈0.65）
+ */
+const SPRING_TRAVEL = { damping: 18, stiffness: 260, mass: 0.9 }
+const SPRING_PRESS = { damping: 19, stiffness: 250, mass: 0.7 }
+const SPRING_RELEASE = { damping: 16, stiffness: 220, mass: 0.7 }
+const SPRING_LONG_PRESS = { damping: 18, stiffness: 200, mass: 0.7 }
+
+/** 按下放大到 1.2 倍，长按再涨到 1.28 倍 */
+const PRESS_SCALE = 1.2
+const LONG_PRESS_SCALE = 1.28
 
 /**
  * 悬浮底栏。原生底栏被 `NativeTabs hidden` 隐藏，这里用 router 切页，
@@ -117,21 +131,38 @@ function FloatingTabBarInner({
 	const rawIndex = visibleItems.findIndex((item) => item.id === routeId)
 	const activeIndex = rawIndex >= 0 ? rawIndex : 0
 
-	const libraryTab =
-		/^\/library\/([^/]+)/.exec(pathname)?.[1] ?? '0'
-
-	const progress = useSharedValue(activeIndex)
-
-	useEffect(() => {
-		progress.value = withSpring(activeIndex, SPRING)
-	}, [activeIndex, progress])
+	const libraryTab = /^\/library\/([^/]+)/.exec(pathname)?.[1] ?? '0'
 
 	const itemWidth =
 		barWidth > 16 ? (barWidth - 16) / Math.max(visibleItems.length, 1) : 0
 
-	const pillStyle = useAnimatedStyle(() => ({
-		transform: [{ translateX: progress.value * itemWidth }],
-	}))
+	const itemWidthSV = useSharedValue(0)
+	const pillX = useSharedValue(0)
+	const targetX = useSharedValue(0)
+
+	useEffect(() => {
+		itemWidthSV.value = itemWidth
+	}, [itemWidth, itemWidthSV])
+
+	useEffect(() => {
+		const next = activeIndex * itemWidth
+
+		targetX.value = next
+		// 指示器用欠阻尼弹簧追目标，途中被拉长、到位再合拢
+		pillX.value = withSpring(next, SPRING_TRAVEL)
+	}, [activeIndex, itemWidth, pillX, targetX])
+
+	const pillStyle = useAnimatedStyle(() => {
+		const slot = itemWidthSV.value > 0 ? itemWidthSV.value : 1
+		const distance = Math.abs(targetX.value - pillX.value)
+		// 位移越远，胶囊越像被拖着走；最大 18%，避免压到相邻项
+		const stretch = Math.min(0.18, (distance / slot) * 0.4)
+
+		return {
+			opacity: itemWidthSV.value > 0 ? 1 : 0,
+			transform: [{ translateX: pillX.value }, { scaleX: 1 + stretch }],
+		}
+	})
 
 	// 强度 0 时 dimezis 模糊半径非法，原生直接抛异常；这里降到「不渲染模糊」。
 	const blurRadius = Math.max(0, Math.min(100, Math.round(blurIntensity)))
@@ -206,7 +237,11 @@ function FloatingTabBarInner({
 			pointerEvents='box-none'
 			style={[
 				styles.container,
-				{ left: metrics.margin, right: metrics.margin, bottom: insets.bottom + TAB_BAR_FLOAT_GAP },
+				{
+					left: metrics.margin,
+					right: metrics.margin,
+					bottom: insets.bottom + TAB_BAR_FLOAT_GAP,
+				},
 			]}
 		>
 			<RNView
@@ -225,12 +260,16 @@ function FloatingTabBarInner({
 				{/* 模糊与高光层，单独裁剪，避免把描边和阴影一起裁掉 */}
 				<RNView
 					pointerEvents='none'
-					style={[StyleSheet.absoluteFill, { borderRadius: metrics.radius, overflow: 'hidden' }]}
+					style={[
+						StyleSheet.absoluteFill,
+						{ borderRadius: metrics.radius, overflow: 'hidden' },
+					]}
 				>
 					{showBlur && (
 						<BlurView
 							blurTarget={blurTarget}
-							blurMethod='dimezisBlurView'
+							// Android 12+ 走 RenderEffect，滚动时不必每帧截位图，更跟手。
+							blurMethod='dimezisBlurViewSdk31Plus'
 							intensity={blurRadius}
 							tint={dark ? 'dark' : 'light'}
 							style={StyleSheet.absoluteFill}
@@ -266,49 +305,21 @@ function FloatingTabBarInner({
 
 					{visibleItems.map((item) => {
 						const def = TAB_DEFS[item.id]
-						const selected = item.id === routeId
 						const skin = skinIcons?.[def.skinKey]
 
 						return (
-							<Pressable
+							<TabButton
 								key={item.id}
-								accessibilityRole='tab'
-								accessibilityState={{ selected }}
-								accessibilityLabel={def.label}
-								testID={`glass-tab-${item.id}`}
+								id={item.id}
+								label={def.label}
+								icon={def.icon}
+								selected={item.id === routeId}
+								skinIcon={skin}
+								tint={tokens.icon}
+								tintMuted={tokens.iconMuted}
+								showLabel={showLabels}
 								onPress={() => go(item.id)}
-								style={styles.item}
-							>
-								{skin?.default ? (
-									<Image
-										source={{
-											uri: selected
-												? (skin.selected ?? skin.default)
-												: skin.default,
-										}}
-										style={styles.skinIcon}
-										contentFit='contain'
-									/>
-								) : (
-									<Icon
-										source={def.icon}
-										size={24}
-										color={selected ? tokens.icon : tokens.iconMuted}
-									/>
-								)}
-								{showLabels && (
-									<Text
-										variant='labelSmall'
-										numberOfLines={1}
-										style={{
-											color: selected ? tokens.icon : tokens.iconMuted,
-											fontWeight: selected ? '600' : '400',
-										}}
-									>
-										{def.label}
-									</Text>
-								)}
-							</Pressable>
+							/>
 						)
 					})}
 				</RNView>
@@ -329,6 +340,90 @@ function FloatingTabBarInner({
 	)
 }
 
+const TabButton = memo(function TabButton({
+	icon,
+	id,
+	label,
+	onPress,
+	selected,
+	showLabel,
+	skinIcon,
+	tint,
+	tintMuted,
+}: {
+	icon: string
+	id: TabBarItemId
+	label: string
+	onPress: () => void
+	selected: boolean
+	showLabel: boolean
+	skinIcon?: { default: string | null; selected: string | null }
+	tint: string
+	tintMuted: string
+}) {
+	const scale = useSharedValue(1)
+
+	const animatedStyle = useAnimatedStyle(() => ({
+		transform: [{ scale: scale.value }],
+	}))
+
+	return (
+		<Pressable
+			accessibilityRole='tab'
+			accessibilityState={{ selected }}
+			accessibilityLabel={label}
+			testID={`glass-tab-${id}`}
+			style={styles.item}
+			onPressIn={() => {
+				scale.value = withSpring(PRESS_SCALE, SPRING_PRESS)
+				void Haptics.selectionAsync().catch(() => undefined)
+			}}
+			onLongPress={() => {
+				scale.value = withSpring(LONG_PRESS_SCALE, SPRING_LONG_PRESS)
+				void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
+					() => undefined,
+				)
+			}}
+			onPressOut={() => {
+				scale.value = withSpring(1, SPRING_RELEASE)
+			}}
+			onPress={onPress}
+		>
+			<Animated.View style={[styles.itemInner, animatedStyle]}>
+				{skinIcon?.default ? (
+					<Image
+						source={{
+							uri: selected
+								? (skinIcon.selected ?? skinIcon.default)
+								: skinIcon.default,
+						}}
+						style={styles.skinIcon}
+						contentFit='contain'
+					/>
+				) : (
+					<Icon
+						source={icon}
+						size={24}
+						color={selected ? tint : tintMuted}
+					/>
+				)}
+				{showLabel && (
+					<Text
+						variant='labelSmall'
+						numberOfLines={1}
+						style={{
+							color: selected ? tint : tintMuted,
+							fontWeight: selected ? '600' : '400',
+						}}
+					>
+						{label}
+					</Text>
+				)}
+			</Animated.View>
+		</Pressable>
+	)
+})
+
 const styles = StyleSheet.create({
 	container: {
 		position: 'absolute',
@@ -348,6 +443,10 @@ const styles = StyleSheet.create({
 	item: {
 		flex: 1,
 		height: '100%',
+		alignItems: 'center',
+		justifyContent: 'center',
+	},
+	itemInner: {
 		alignItems: 'center',
 		justifyContent: 'center',
 		gap: 2,
