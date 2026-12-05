@@ -1,5 +1,5 @@
 import Icon from '@react-native-vector-icons/material-design-icons'
-import { useLocalSearchParams } from 'expo-router'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useState, useTransition } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Text, useTheme } from 'react-native-paper'
@@ -17,21 +17,25 @@ import { markPerfInteractive } from '@/lib/performance'
 
 const renderScene = SceneMap({
 	local: LocalPlaylistListComponent,
+	download: () => null,
 	favorite: FavoriteFolderListComponent,
 })
 
 const routes = [
 	{ key: 'local', title: '播放列表', testID: 'library-tab-local' },
+	{ key: 'download', title: '下载', testID: 'library-tab-download' },
 	{ key: 'favorite', title: '收藏夹' },
 ]
 
 export enum Tabs {
 	Local = 0,
-	Favorite = 1,
+	Download = 1,
+	Favorite = 2,
 }
 
 function LibraryContent() {
 	const [index, setIndex] = useState(Tabs.Local)
+	const router = useRouter()
 	const [_, startTransition] = useTransition()
 	const insets = useSafeAreaInsets()
 	const { width, fontScale } = useResponsiveLayout()
@@ -98,7 +102,14 @@ function LibraryContent() {
 							{...props}
 						/>
 					)}
+					swipeEnabled={false}
 					onIndexChange={(i) => {
+						// 「下载」在音乐库里只作为入口，点击后打开完整的下载管理页。
+						if (i === Tabs.Download) {
+							router.navigate('/downloaded')
+
+							return
+						}
 						startTransition(() => {
 							setIndex(i)
 						})
@@ -120,6 +131,15 @@ function LibraryContent() {
 									name={
 										focused ? 'star-box-multiple' : 'star-box-multiple-outline'
 									}
+									size={size}
+									color={color}
+								/>
+							),
+						},
+						download: {
+							icon: ({ focused, color, size }) => (
+								<Icon
+									name={focused ? 'download-box' : 'download-box-outline'}
 									size={size}
 									color={color}
 								/>

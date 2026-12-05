@@ -3,7 +3,6 @@ import { ScrollView, StyleSheet, View } from 'react-native'
 import { Appbar, Divider, List, useTheme } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import SettingsSectionTitle from '@/components/common/SettingsSectionTitle'
 import {
 	SETTINGS_SECTIONS,
 	useSettingsSplit,
@@ -35,10 +34,6 @@ export default function SettingsPage() {
 					showsVerticalScrollIndicator
 					persistentScrollbar // 我看哪个 b 还说看不见这是可滚动的？！
 				>
-					<SettingsSectionTitle
-						title='个性化'
-						first
-					/>
 					<List.Item
 						title='外观与主题'
 						description='播放器样式、动态主题、启动动画'
@@ -130,7 +125,6 @@ export default function SettingsPage() {
 						onPress={() => router.navigate('/settings/lyrics')}
 					/>
 
-					<SettingsSectionTitle title='媒体库与存储' />
 					<List.Item
 						title='下载与存储'
 						description='下载并发、存储占用、缓存清理'
@@ -149,7 +143,6 @@ export default function SettingsPage() {
 						onPress={() => router.navigate('/settings/storage')}
 					/>
 
-					<SettingsSectionTitle title='数据' />
 					<List.Item
 						title='数据与备份'
 						description='本地备份、WebDAV 云端备份'
@@ -168,7 +161,6 @@ export default function SettingsPage() {
 						onPress={() => router.navigate('/settings/backup')}
 					/>
 
-					<SettingsSectionTitle title='通用与关于' />
 					<List.Item
 						title='通用'
 						description='更新、日志、调试'
@@ -188,41 +180,6 @@ export default function SettingsPage() {
 						testID='setting-general'
 					/>
 					<Divider style={styles.divider} />
-					<List.Item
-						title='关于 BBPlayer'
-						description='版本、项目主页'
-						left={(props) => (
-							<List.Icon
-								{...props}
-								icon='information'
-							/>
-						)}
-						right={(props) => (
-							<List.Icon
-								{...props}
-								icon='chevron-right'
-							/>
-						)}
-						onPress={() => router.navigate('/settings/about')}
-					/>
-					<Divider style={styles.divider} />
-					<List.Item
-						title='捐赠支持'
-						description='请开发者喝杯咖啡'
-						left={(props) => (
-							<List.Icon
-								{...props}
-								icon='coffee'
-							/>
-						)}
-						right={(props) => (
-							<List.Icon
-								{...props}
-								icon='chevron-right'
-							/>
-						)}
-						onPress={() => router.navigate('/settings/donate')}
-					/>
 				</ScrollView>
 			</View>
 		</View>

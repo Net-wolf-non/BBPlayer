@@ -1,10 +1,12 @@
 import { Orpheus } from '@bbplayer/orpheus'
+import { useValue } from '@legendapp/state/react'
 import { useEffect, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Dialog, Text, TextInput } from 'react-native-paper'
 
 import Button from '@/components/common/Button'
 import { useSleepTimerEndTime } from '@/hooks/queries/orpheus'
+import { pauseAfterCurrentTrack$ } from '@/lib/player/pauseAfterTrack'
 import { useModalStore } from '@/hooks/stores/useModalStore'
 import { toastAndLogError } from '@/utils/error-handling'
 import { formatDurationToHHMMSS } from '@/utils/time'
@@ -18,6 +20,7 @@ const SleepTimerModal = () => {
 	const [remainingTime, setRemainingTime] = useState<number | null>(null)
 	const [customInputVisible, setCustomInputVisible] = useState(false)
 	const [customMinutes, setCustomMinutes] = useState('')
+	const pauseAfterCurrent = useValue(pauseAfterCurrentTrack$)
 
 	useEffect(() => {
 		if (sleepTimerEndAt) {
@@ -93,6 +96,15 @@ const SleepTimerModal = () => {
 						</View>
 					))}
 				</View>
+				<View style={styles.pauseAfterRow}>
+					<Button
+						testID='sleep-timer-after-current'
+						mode={pauseAfterCurrent ? 'contained' : 'outlined'}
+						onPress={() => pauseAfterCurrentTrack$.set(!pauseAfterCurrent)}
+					>
+						{pauseAfterCurrent ? '播完本首暂停（已开启）' : '播完本首暂停'}
+					</Button>
+				</View>
 				{customInputVisible ? (
 					<View style={styles.customInputContainer}>
 						<TextInput
@@ -162,6 +174,10 @@ const styles = StyleSheet.create({
 	presetButton: {
 		flexBasis: '45%',
 		flexGrow: 1,
+	},
+	pauseAfterRow: {
+		marginTop: 8,
+		marginBottom: 8,
 	},
 	customInputContainer: {
 		flexDirection: 'row',

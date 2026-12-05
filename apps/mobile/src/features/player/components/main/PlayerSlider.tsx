@@ -26,8 +26,6 @@ import useCurrentTrackId from '@/hooks/player/useCurrentTrackId'
 import useSmoothProgress from '@/hooks/player/useSmoothProgress'
 import useTrackDuration from '@/hooks/player/useTrackProgress'
 import useAppStore from '@/hooks/stores/useAppStore'
-import useSkinStore from '@/hooks/stores/useSkinStore'
-import useActiveSkin from '@/hooks/theme/useActiveSkin'
 import { seekWithinTrack } from '@/lib/player/seek'
 import { toastAndLogError } from '@/utils/error-handling'
 import * as Haptics from '@/utils/haptics'
@@ -133,21 +131,6 @@ export function PlayerSlider({
 		(state) => state.settings.pureWhiteBackground,
 	)
 
-	const activeSkin = useActiveSkin()
-
-	const skinSliderThumbSize = useSkinStore(
-		(state) => state.skinSliderThumbSize ?? 20,
-	)
-
-	const skinSliderThumbOffsetX = useSkinStore(
-		(state) => state.skinSliderThumbOffsetX ?? 0,
-	)
-
-	const skinSliderThumbOffsetY = useSkinStore(
-		(state) => state.skinSliderThumbOffsetY ?? 0,
-	)
-
-	const activePlayIconIndex = useSkinStore((state) => state.activePlayIconIndex)
 	const { position, duration, buffered } = useSmoothProgress()
 	const isPlaying = useIsPlaying()
 
@@ -409,9 +392,6 @@ export function PlayerSlider({
 		],
 	)
 
-	const sliderThumb = activeSkin?.sliderThumbs[activePlayIconIndex]
-	const hasSkinSliderThumb = Boolean(sliderThumb?.normal)
-
 	const slider = (
 		<WavySlider
 			style={podcast ? styles.podcastSlider : styles.slider}
@@ -427,16 +407,10 @@ export function PlayerSlider({
 			waveHeight={flatWaveHeight}
 			waveThickness={flatWaveThickness}
 			trackThickness={animatedTrackThickness}
-			thumbImageUri={sliderThumb?.normal}
-			thumbImageDragLeftUri={sliderThumb?.dragLeft}
-			thumbImageDragRightUri={sliderThumb?.dragRight}
-			thumbImageSize={hasSkinSliderThumb ? skinSliderThumbSize : undefined}
-			thumbImageOffsetX={
-				hasSkinSliderThumb ? skinSliderThumbOffsetX : undefined
-			}
-			thumbImageOffsetY={
-				hasSkinSliderThumb ? skinSliderThumbOffsetY : undefined
-			}
+			// 统一成常规音乐播放器的圆形滑块，不再跟随皮肤贴图（皮肤多为竖胶囊）。
+			thumbImageUri={undefined}
+			thumbImageDragLeftUri={undefined}
+			thumbImageDragRightUri={undefined}
 			incremental={false}
 			onValueChange={handleValueChange}
 			onValueChangeFinished={handleValueChangeFinished}

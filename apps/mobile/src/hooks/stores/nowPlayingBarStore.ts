@@ -11,6 +11,18 @@ export const HIDDEN_SEGMENT_ROOTS = new Set([
 	'year-in-review',
 ])
 
+// mini 播放条尽可能常驻：只在全屏播放器、引导页和测试页隐藏。
+export const MINI_PLAYER_HIDDEN_ROOTS = new Set([
+	'player',
+	'onboarding',
+	'test',
+])
+
+/** mini 播放条专用的可见性判断。 */
+export function shouldHideMiniPlayer(routeName: string): boolean {
+	return MINI_PLAYER_HIDDEN_ROOTS.has(routeName.split('/')[0])
+}
+
 /** 同时用于导航事件中的路由名和 useSegments 返回的路径。 */
 export function shouldHideNowPlayingBar(routeName: string): boolean {
 	return (

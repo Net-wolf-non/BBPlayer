@@ -6,6 +6,7 @@ import {
 import { fetch as NetInfoFetch } from '@react-native-community/netinfo'
 
 import { lyricsQueryKeys } from '@/hooks/queries/lyrics/keys'
+import { pauseAfterCurrentTrack$ } from '@/lib/player/pauseAfterTrack'
 import { queryClient } from '@/lib/config/queryClient'
 import { getLyricService } from '@/lib/services/getLyricService'
 import log, { reportErrorToSentry } from '@/utils/log'
@@ -81,6 +82,12 @@ class PlayerSideEffects {
 					event.duration,
 					event.finalPosition,
 				)
+
+				// 「播完本首暂停」：只生效一次。
+				if (pauseAfterCurrentTrack$.peek()) {
+					pauseAfterCurrentTrack$.set(false)
+					await Orpheus.pause()
+				}
 			} else if (event.eventName === 'onRequestClearLyrics') {
 				// 桌面歌词面板「清空歌词」按钮被点击时，标记该曲目跳过歌词
 				logger.info('lyrics.clear_requested', { 'track.id': event.trackId })

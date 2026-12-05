@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router'
-import { useRef, useState, useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { Appbar, Text, useTheme } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -11,17 +11,12 @@ import UniversalSwitch from '@/components/common/UniversalSwitch'
 import { useSettingsSplit } from '@/components/layout/SettingsNavigation'
 import useCurrentTrack from '@/hooks/player/useCurrentTrack'
 import useAppStore from '@/hooks/stores/useAppStore'
-import { useModalStore } from '@/hooks/stores/useModalStore'
 import { useMenuActions } from '@/hooks/ui/useMenuActions'
-import { checkForAppUpdate } from '@/lib/services/updateService'
-import { toastAndLogError } from '@/utils/error-handling'
-import { shareTodayLogFile } from '@/utils/shareLog'
 import {
 	getStartupScreen,
 	setStartupScreen as persistStartupScreen,
 	subscribeStartupScreen,
 } from '@/utils/startup-screen'
-import toast from '@/utils/toast'
 
 function setStartupScreen(screen: 'home' | 'library') {
 	persistStartupScreen(screen)
@@ -33,18 +28,6 @@ export default function GeneralSettingsPage() {
 	const colors = useTheme().colors
 	const insets = useSafeAreaInsets()
 	const haveTrack = useCurrentTrack()
-	const openModal = useModalStore((state) => state.open)
-
-	const setEnableDataCollection = useAppStore(
-		(state) => state.setEnableDataCollection,
-	)
-
-	const enableDataCollection = useAppStore(
-		(state) => state.settings.enableDataCollection,
-	)
-
-	const setEnableDebugLog = useAppStore((state) => state.setEnableDebugLog)
-	const enableDebugLog = useAppStore((state) => state.settings.enableDebugLog)
 
 	const expandMultiPageOnSync = useAppStore(
 		(state) => state.settings.expandMultiPageOnSync,
@@ -54,49 +37,6 @@ export default function GeneralSettingsPage() {
 		subscribeStartupScreen,
 		getStartupScreen,
 	)
-
-	const [isCheckingForUpdate, setIsCheckingForUpdate] = useState(false)
-
-	const handleCheckForUpdate = async () => {
-		setIsCheckingForUpdate(true)
-
-		try {
-			const result = await checkForAppUpdate()
-
-			if (result.isErr()) {
-				toast.error('检查更新失败', { description: result.error.message })
-				setIsCheckingForUpdate(false)
-
-				return
-			}
-
-			const { update } = result.value
-
-			if (update) {
-				if (update.forced) {
-					openModal('UpdateApp', update, { dismissible: false })
-				} else {
-					openModal('UpdateApp', update)
-				}
-			} else {
-				toast.success('已是最新版本')
-			}
-		} catch (e) {
-			toast.error('检查更新时发生未知错误', { description: String(e) })
-		}
-
-		setIsCheckingForUpdate(false)
-	}
-
-	const [isSharing, setIsSharing] = useState(false)
-	const isSharingRef = useRef(false)
-
-	const shareLogFile = () => {
-		if (isSharingRef.current) return
-		isSharingRef.current = true
-		setIsSharing(true)
-		void performShareLog(setIsSharing, isSharingRef)
-	}
 
 	const menuActions = useMenuActions([
 		{
@@ -138,15 +78,6 @@ export default function GeneralSettingsPage() {
 					</MenuView>
 				</View>
 
-				<SettingsSectionTitle title='隐私与数据' />
-				<View style={styles.settingRow}>
-					<Text>分享数据（崩溃报告 & 匿名统计）</Text>
-					<UniversalSwitch
-						value={enableDataCollection}
-						onValueChange={setEnableDataCollection}
-					/>
-				</View>
-
 				<SettingsSectionTitle title='歌单同步' />
 				<View style={styles.settingRow}>
 					<View style={styles.settingTextContainer}>
@@ -170,73 +101,9 @@ export default function GeneralSettingsPage() {
 						}
 					/>
 				</View>
-
-				<SettingsSectionTitle title='更新与维护' />
-				<View style={styles.settingRow}>
-					<Text>检查更新</Text>
-					<IconButton
-						icon='update'
-						size={20}
-						loading={isCheckingForUpdate}
-						onPress={handleCheckForUpdate}
-					/>
-				</View>
-				<View style={styles.settingRow}>
-					<Text>分享今日运行日志</Text>
-					<IconButton
-						icon='share-variant'
-						size={20}
-						onPress={shareLogFile}
-						loading={isSharing}
-						disabled={isSharing}
-					/>
-				</View>
-
-				<SettingsSectionTitle title='开发者' />
-				<View style={styles.settingRow}>
-					<Text>打开{'\u2009Debug\u2009'}日志</Text>
-					<UniversalSwitch
-						value={enableDebugLog}
-						onValueChange={setEnableDebugLog}
-					/>
-				</View>
-				<View style={styles.settingRow}>
-					<Text>开发者页面</Text>
-					<IconButton
-						icon='open-in-new'
-						size={20}
-						onPress={() => router.navigate('/test')}
-					/>
-				</View>
-				<View style={styles.settingRow}>
-					<Text>性能</Text>
-					<IconButton
-						icon='speedometer'
-						size={20}
-						onPress={() => router.navigate('/performance')}
-					/>
-				</View>
 			</ScrollView>
 		</View>
 	)
-}
-
-async function performShareLog(
-	setIsSharing: (v: boolean) => void,
-	isSharingRef: { current: boolean },
-) {
-	try {
-		const shared = await shareTodayLogFile()
-
-		if (!shared) {
-			toastAndLogError('', new Error('无法分享日志：未找到日志文件'), 'UI.Test')
-		}
-	} catch (e) {
-		toastAndLogError('', e, 'UI.Settings')
-	} finally {
-		setIsSharing(false)
-		isSharingRef.current = false
-	}
 }
 
 const styles = StyleSheet.create({
@@ -247,16 +114,17 @@ const styles = StyleSheet.create({
 		flex: 1,
 	},
 	scrollContent: {
-		paddingHorizontal: 25,
+		paddingHorizontal: 16,
+		paddingTop: 8,
 	},
 	settingRow: {
+		minHeight: 56,
 		flexDirection: 'row',
 		alignItems: 'center',
 		justifyContent: 'space-between',
-		marginTop: 16,
 	},
 	settingTextContainer: {
 		flex: 1,
-		marginRight: 16,
+		gap: 2,
 	},
 })

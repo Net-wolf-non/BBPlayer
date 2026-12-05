@@ -37,7 +37,7 @@ import useStablePlaybackIndicator from '@/hooks/player/useStablePlaybackIndicato
 import { useCustomTabBarMetrics } from '@/components/navigation/CustomTabBarContext'
 import {
 	nowPlayingBarStore$,
-	shouldHideNowPlayingBar,
+	shouldHideMiniPlayer,
 } from '@/hooks/stores/nowPlayingBarStore'
 import useAppStore from '@/hooks/stores/useAppStore'
 import { usePlayerQueueSheetStore } from '@/hooks/stores/usePlayerQueueSheetStore'
@@ -47,59 +47,6 @@ import { resolveBilibiliImageUrl, resolveTrackCover } from '@/utils/imageUrl'
 
 import ActivityIndicator from './common/ActivityIndicator'
 
-const ProgressBar = memo(function ProgressBar() {
-	const { position: sharedProgress, duration: sharedDuration } =
-		useSmoothProgress(false)
-
-	const sharedTrackViewWidth = useSharedValue(0)
-	const trackViewRef = useRef<ViewInstance>(null)
-	const { colors } = useTheme()
-
-	const animatedStyle = useAnimatedStyle(() => {
-		const progressRatio = Math.min(
-			sharedProgress.value / Math.max(sharedDuration.value, 1),
-			1,
-		)
-
-		// 靠 transform 实现滑动效果，避免掉 reflow
-		return {
-			transform: [
-				{
-					translateX: (progressRatio - 1) * sharedTrackViewWidth.value,
-				},
-			],
-		}
-	})
-
-	useLayoutEffect(() => {
-		trackViewRef.current?.measure((_x, _y, width) => {
-			sharedTrackViewWidth.set(width)
-		})
-	}, [sharedTrackViewWidth, trackViewRef])
-
-	return (
-		<View style={styles.progressBarContainer}>
-			<View
-				ref={trackViewRef}
-				style={[
-					styles.progressBarTrack,
-					// { backgroundColor: colors.outlineVariant },
-				]}
-			>
-				<Animated.View
-					style={[
-						animatedStyle,
-						styles.progressBarIndicator,
-						{ backgroundColor: colors.primary },
-					]}
-				/>
-			</View>
-		</View>
-	)
-})
-
-// iOS 用 CDN 缩略图：和其余封面走同一路径，也避免为 48pt 的封面下载原图。
-// 这对 Android 同样成立，只是移植时没有做 Android 回归测试，所以先只在 iOS 上启用。
 const resolveBarCover = (
 	uniqueKey: string | undefined,
 	coverUrl: string | null | undefined,
@@ -122,12 +69,8 @@ const playPause = async (showingPause: boolean) => {
 
 function NowPlayingBar() {
 	const segments = useSegments()
-	// hiddenScreenActive 在离开隐藏页面后会保持到返回动画结束，避免转场过程中
-	// 提前显示；segments 判断则保证进入隐藏页面时立即隐藏。
-	const hiddenScreenActive = useValue(nowPlayingBarStore$.hiddenScreenActive)
-
-	const shouldShow =
-		!hiddenScreenActive && !shouldHideNowPlayingBar(segments.join('/'))
+	// mini 播放条常驻：只避开全屏播放器/引导页/测试页，设置页与各文件夹页面都保留。
+	const shouldShow = !shouldHideMiniPlayer(segments.join('/'))
 
 	if (!shouldShow) {
 		return null
@@ -322,14 +265,16 @@ const NowPlayingBarContent = memo(function NowPlayingBarContent() {
 									insets.left -
 									insets.right -
 									railWidth -
-									(nowPlayingBarStyle === 'bottom' ? 0 : 40),
+									(nowPlayingBarStyle === 'bottom' ? 0 : 32),
 							},
 							{
 								backgroundColor: pureWhiteBackground
 									? colors.background
 									: (backgroundColor ?? colors.elevation.level2),
-								borderColor: colors.outlineVariant,
-								borderWidth: pureWhiteBackground ? StyleSheet.hairlineWidth : 0,
+								borderColor: pureWhiteBackground
+									? '#000000'
+									: colors.outlineVariant,
+								borderWidth: pureWhiteBackground ? 1 : 0,
 								paddingBottom: bottomPadding,
 								height:
 									nowPlayingBarStyle === 'bottom'
@@ -489,16 +434,6 @@ const NowPlayingBarContent = memo(function NowPlayingBarContent() {
 								</Touchable>
 							</View>
 						</View>
-						<View
-							style={[
-								styles.nowPlayingBarProgressContainer,
-								nowPlayingBarStyle === 'bottom'
-									? { left: 0, right: 0, bottom: bottomPadding }
-									: { width: '88%', left: 26, right: 0 },
-							]}
-						>
-							<ProgressBar />
-						</View>
 					</View>
 				</GestureDetector>
 			)}
@@ -545,7 +480,7 @@ const styles = StyleSheet.create({
 		alignItems: 'center',
 		justifyContent: 'center',
 		borderRadius: 24,
-		marginHorizontal: 20,
+		marginHorizontal: 16,
 		position: 'relative',
 		height: 48,
 		shadowColor: '#000',
