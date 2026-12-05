@@ -6,8 +6,10 @@ import { usePathname, useRouter, useSegments } from 'expo-router'
 import { memo, useEffect, useMemo, useState } from 'react'
 import type { ComponentRef, RefObject } from 'react'
 import { Pressable, StyleSheet, View as RNView, type View } from 'react-native'
+import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import { Icon, Text, useTheme } from 'react-native-paper'
 import Animated, {
+	runOnJS,
 	useAnimatedStyle,
 	useSharedValue,
 	withSpring,
@@ -47,9 +49,9 @@ const SPRING_PRESS = { damping: 19, stiffness: 250, mass: 0.7 }
 const SPRING_RELEASE = { damping: 16, stiffness: 220, mass: 0.7 }
 const SPRING_LONG_PRESS = { damping: 18, stiffness: 200, mass: 0.7 }
 
-/** 按下放大到 1.2 倍，长按再涨到 1.28 倍 */
-const PRESS_SCALE = 1.2
-const LONG_PRESS_SCALE = 1.28
+/** 按下放大到 1.12 倍，长按再涨到 1.18 倍 */
+const PRESS_SCALE = 1.12
+const LONG_PRESS_SCALE = 1.18
 
 /**
  * 悬浮底栏。原生底栏被 `NativeTabs hidden` 隐藏，这里用 router 切页，
@@ -136,6 +138,12 @@ function FloatingTabBarInner({
 	const itemWidthSV = useSharedValue(0)
 	const pillX = useSharedValue(0)
 	const targetX = useSharedValue(0)
+	// 液态玻璃指示器：拖动状态、拖动速度、按压进度
+	const dragging = useSharedValue(0)
+	const dragVelocity = useSharedValue(0)
+	const press = useSharedValue(0)
+	const dragStartX = useSharedValue(0)
+	const dragStartTouch = useSharedValue(0)
 
 	useEffect(() => {
 		itemWidthSV.value = itemWidth
@@ -149,15 +157,46 @@ function FloatingTabBarInner({
 		pillX.value = withSpring(next, SPRING_TRAVEL)
 	}, [activeIndex, itemWidth, pillX, targetX])
 
+	const pillBaseRadius = (metrics.barHeight - 12) / 2
+
 	const pillStyle = useAnimatedStyle(() => {
 		const slot = itemWidthSV.value > 0 ? itemWidthSV.value : 1
 		const distance = Math.abs(targetX.value - pillX.value)
-		// 位移越远，胶囊越像被拖着走；最大 18%，避免压到相邻项
-		const stretch = Math.min(0.18, (distance / slot) * 0.4)
+		// 换页时位移越远，胶囊越像被拖着走；最大 18%，避免压到相邻项
+		const travelStretch = Math.min(0.18, (distance / slot) * 0.4)
+		// 拖动时按手指速度拉伸，松手回到普通状态
+		const dragStretch = Math.min(0.16, Math.abs(dragVelocity.value) / 7000)
+		const stretch = dragging.value === 1 ? dragStretch : travelStretch
+		// 正数向右移动：右侧是前缘保持圆润，左侧拖尾收紧
+		const direction =
+			dragVelocity.value !== 0
+				? Math.sign(dragVelocity.value)
+				: Math.sign(targetX.value - pillX.value)
+		const tail = Math.max(8, pillBaseRadius - stretch * 110)
+		const radius =
+			direction >= 0
+				? {
+						borderTopLeftRadius: tail,
+						borderBottomLeftRadius: tail,
+						borderTopRightRadius: pillBaseRadius,
+						borderBottomRightRadius: pillBaseRadius,
+					}
+				: {
+						borderTopLeftRadius: pillBaseRadius,
+						borderBottomLeftRadius: pillBaseRadius,
+						borderTopRightRadius: tail,
+						borderBottomRightRadius: tail,
+					}
+		const pressScale = 1 + 0.06 * press.value
 
 		return {
 			opacity: itemWidthSV.value > 0 ? 1 : 0,
-			transform: [{ translateX: pillX.value }, { scaleX: 1 + stretch }],
+			...radius,
+			transform: [
+				{ translateX: pillX.value },
+				{ scaleX: (1 + stretch * 0.9) * pressScale },
+				{ scaleY: (1 - stretch * 0.35) * pressScale },
+			],
 		}
 	})
 
@@ -212,7 +251,78 @@ function FloatingTabBarInner({
 		}
 	}, [isMono, isGlass, showBlur, tintAlpha, dark, colors])
 
-	const go = (id: TabBarItemId) => {
+	const triggerDragHaptic = () => {
+		void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
+			() => undefined,
+		)
+	}
+
+	const snapToIndex = (index: number) => {
+		const item = visibleItems[index]
+
+		if (!item) return
+
+		void Haptics.selectionAsync().catch(() => undefined)
+		go(item.id)
+	}
+
+	const maxPillX = Math.max(0, (visibleItems.length - 1) * itemWidth)
+
+	const dragGesture = useMemo(
+		() =>
+			Gesture.Pan()
+				// 只抢水平拖动，纵向留给页面滚动
+				.activeOffsetX([-10, 10])
+				.failOffsetY([-18, 18])
+				.onBegin(() => {
+					press.value = withSpring(1, SPRING_PRESS)
+				})
+				.onStart((event) => {
+					dragging.value = 1
+					dragVelocity.value = 0
+					dragStartX.value = pillX.value
+					dragStartTouch.value = event.x
+					runOnJS(triggerDragHaptic)()
+				})
+				.onUpdate((event) => {
+					dragVelocity.value = event.velocityX
+					const next = dragStartX.value + (event.x - dragStartTouch.value)
+					pillX.value = Math.max(0, Math.min(maxPillX, next))
+				})
+				.onEnd(() => {
+					const count = visibleItems.length
+					const index = Math.max(
+						0,
+						Math.min(count - 1, Math.round(pillX.value / Math.max(itemWidth, 1))),
+					)
+					const nextX = index * itemWidth
+					targetX.value = nextX
+					pillX.value = withSpring(nextX, SPRING_TRAVEL)
+					dragging.value = 0
+					dragVelocity.value = 0
+					runOnJS(snapToIndex)(index)
+				})
+				.onFinalize(() => {
+					press.value = withSpring(0, SPRING_RELEASE)
+					dragging.value = 0
+					dragVelocity.value = 0
+				}),
+		[
+			dragStartTouch,
+			dragStartX,
+			dragVelocity,
+			dragging,
+			itemWidth,
+			maxPillX,
+			pillX,
+			press,
+			snapToIndex,
+			targetX,
+			visibleItems.length,
+		],
+	)
+
+	function go(id: TabBarItemId) {
 		try {
 			if (router.canDismiss()) router.dismissAll()
 
@@ -282,10 +392,11 @@ function FloatingTabBarInner({
 					)}
 				</RNView>
 
-				<RNView
-					style={styles.row}
-					onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}
-				>
+				<GestureDetector gesture={dragGesture}>
+					<RNView
+						style={styles.row}
+						onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}
+					>
 					{itemWidth > 0 && rawIndex >= 0 && (
 						<Animated.View
 							pointerEvents='none'
@@ -293,11 +404,60 @@ function FloatingTabBarInner({
 								styles.pill,
 								{
 									width: itemWidth,
-									backgroundColor: tokens.pill,
+									backgroundColor: isMono ? tokens.pill : 'transparent',
+									borderWidth: isMono ? 0 : StyleSheet.hairlineWidth,
+									borderColor: dark
+										? 'rgba(255, 255, 255, 0.28)'
+										: 'rgba(255, 255, 255, 0.85)',
 								},
 								pillStyle,
 							]}
-						/>
+						>
+							{isGlass && (
+								<>
+									{/* 透镜层：直接对底栏上方的真实内容再模糊一次，形成玻璃厚度感 */}
+									{showBlur && (
+										<BlurView
+											blurTarget={blurTarget}
+											blurMethod='dimezisBlurViewSdk31Plus'
+											intensity={Math.min(
+												60,
+												Math.max(16, blurRadius),
+											)}
+											tint={dark ? 'dark' : 'light'}
+											style={StyleSheet.absoluteFill}
+										/>
+									)}
+									<RNView
+										style={[
+											StyleSheet.absoluteFill,
+											{
+												backgroundColor: dark
+													? 'rgba(255, 255, 255, 0.08)'
+													: 'rgba(255, 255, 255, 0.24)',
+											},
+										]}
+									/>
+									<LinearGradient
+										colors={
+											dark
+												? ([
+														'rgba(255, 255, 255, 0.34)',
+														'rgba(255, 255, 255, 0.02)',
+													] as [string, string])
+												: ([
+														'rgba(255, 255, 255, 0.9)',
+														'rgba(255, 255, 255, 0.04)',
+													] as [string, string])
+										}
+										start={{ x: 0.1, y: 0 }}
+										end={{ x: 0.65, y: 1 }}
+										style={StyleSheet.absoluteFill}
+									/>
+									<RNView style={styles.pillTopLight} />
+								</>
+							)}
+						</Animated.View>
 					)}
 
 					{visibleItems.map((item) => {
@@ -318,8 +478,9 @@ function FloatingTabBarInner({
 								onPress={() => go(item.id)}
 							/>
 						)
-					})}
-				</RNView>
+						})}
+					</RNView>
+				</GestureDetector>
 
 				<RNView
 					pointerEvents='none'
@@ -458,5 +619,15 @@ const styles = StyleSheet.create({
 		top: 6,
 		bottom: 6,
 		borderRadius: 999,
+		overflow: 'hidden',
+	},
+	pillTopLight: {
+		position: 'absolute',
+		top: 1,
+		left: 16,
+		right: 16,
+		height: 1,
+		borderRadius: 1,
+		backgroundColor: 'rgba(255, 255, 255, 0.9)',
 	},
 })
