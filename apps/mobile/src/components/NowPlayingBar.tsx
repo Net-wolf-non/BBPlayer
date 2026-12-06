@@ -277,13 +277,13 @@ const NowPlayingBarContent = memo(function NowPlayingBarContent() {
 								// 白底主题下也保持半透明玻璃胶囊，不再用实心白底+黑描边
 								backgroundColor: pureWhiteBackground
 									? dark
-										? 'rgba(30, 30, 34, 0.62)'
-										: 'rgba(250, 250, 252, 0.62)'
+										? 'rgba(30, 30, 34, 0.55)'
+										: 'rgba(255, 255, 255, 0.42)'
 									: (backgroundColor ?? colors.elevation.level2),
 								borderColor: pureWhiteBackground
 									? dark
-										? 'rgba(255, 255, 255, 0.18)'
-										: 'rgba(0, 0, 0, 0.06)'
+										? 'rgba(255, 255, 255, 0.2)'
+										: 'rgba(255, 255, 255, 0.65)'
 									: colors.outlineVariant,
 								borderWidth: pureWhiteBackground ? 1 : 0,
 								paddingBottom: bottomPadding,
