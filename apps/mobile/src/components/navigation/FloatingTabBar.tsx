@@ -1,5 +1,4 @@
 import { BlurView } from 'expo-blur'
-import * as Haptics from 'expo-haptics'
 import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import { usePathname, useRouter, useSegments } from 'expo-router'
@@ -16,8 +15,8 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import useAppStore from '@/hooks/stores/useAppStore'
 import { shouldHideNowPlayingBar } from '@/hooks/stores/nowPlayingBarStore'
+import useAppStore from '@/hooks/stores/useAppStore'
 import useSkinStore from '@/hooks/stores/useSkinStore'
 import useActiveSkin from '@/hooks/theme/useActiveSkin'
 import type { TabBarItemId } from '@/types/core/appStore'
@@ -205,20 +204,32 @@ function FloatingTabBarInner({
 	const tintAlpha = Math.max(0.15, Math.min(0.9, tintOpacity))
 
 	const isMono = tabBarStyle === 'floating'
-	const isGlass = tabBarStyle === 'glass' && !isMono
+	// 纯白主题也走玻璃层：底栏本身是灰色半透明玻璃，选中项才是白色玻璃胶囊
+	const isGlass = tabBarStyle === 'glass' || isMono
 	const showBlur = isGlass && blurReady && blurRadius > 0
 
 	const tokens = useMemo(() => {
 		if (isMono) {
 			return {
-				background: '#FFFFFF',
-				border: '#000000',
-				shadowOpacity: 0,
-				elevation: 0,
+				// 白色页面上必须把底栏压深，否则白色玻璃按钮和底栏糊成一片
+				background: dark
+					? `rgba(32, 32, 36, ${showBlur ? 0.62 : 0.78})`
+					: `rgba(120, 120, 128, ${showBlur ? 0.24 : 0.3})`,
+				border: dark ? 'rgba(255, 255, 255, 0.18)' : 'rgba(0, 0, 0, 0.08)',
+				shadowOpacity: 0.12,
+				elevation: 8,
 				icon: colors.onSurface,
 				iconMuted: colors.onSurfaceVariant,
-				pill: 'rgba(0, 0, 0, 0.06)',
-				sheen: null as null | [string, string],
+				pill: 'transparent',
+				sheen: dark
+					? (['rgba(255, 255, 255, 0.16)', 'rgba(255, 255, 255, 0.02)'] as [
+							string,
+							string,
+						])
+					: (['rgba(255, 255, 255, 0.22)', 'rgba(255, 255, 255, 0.02)'] as [
+							string,
+							string,
+						]),
 			}
 		}
 
@@ -251,18 +262,11 @@ function FloatingTabBarInner({
 		}
 	}, [isMono, isGlass, showBlur, tintAlpha, dark, colors])
 
-	const triggerDragHaptic = () => {
-		void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
-			() => undefined,
-		)
-	}
-
 	const snapToIndex = (index: number) => {
 		const item = visibleItems[index]
 
 		if (!item) return
 
-		void Haptics.selectionAsync().catch(() => undefined)
 		go(item.id)
 	}
 
@@ -282,7 +286,6 @@ function FloatingTabBarInner({
 					dragVelocity.value = 0
 					dragStartX.value = pillX.value
 					dragStartTouch.value = event.x
-					runOnJS(triggerDragHaptic)()
 				})
 				.onUpdate((event) => {
 					dragVelocity.value = event.velocityX
@@ -293,7 +296,10 @@ function FloatingTabBarInner({
 					const count = visibleItems.length
 					const index = Math.max(
 						0,
-						Math.min(count - 1, Math.round(pillX.value / Math.max(itemWidth, 1))),
+						Math.min(
+							count - 1,
+							Math.round(pillX.value / Math.max(itemWidth, 1)),
+						),
 					)
 					const nextX = index * itemWidth
 					targetX.value = nextX
@@ -397,103 +403,102 @@ function FloatingTabBarInner({
 						style={styles.row}
 						onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}
 					>
-					{itemWidth > 0 && rawIndex >= 0 && (
-						<Animated.View
-							pointerEvents='none'
-							style={[
-								styles.pill,
-								{
-									width: itemWidth,
-									backgroundColor: isMono ? tokens.pill : 'transparent',
-									borderWidth: isMono ? 0 : 1,
-									borderColor: dark
-										? 'rgba(255, 255, 255, 0.24)'
-										: 'rgba(60, 60, 67, 0.22)',
-									shadowColor: '#000000',
-									shadowOpacity: isMono ? 0 : 0.08,
-									shadowRadius: 5,
-									shadowOffset: { width: 0, height: 2 },
-									elevation: isMono ? 0 : 2,
-								},
-								pillStyle,
-							]}
-						>
-							{isGlass && (
-								<>
-									{/* 透镜层：直接对底栏上方的真实内容再模糊一次，形成玻璃厚度感 */}
-									{showBlur && (
-										<BlurView
-											blurTarget={blurTarget}
-											blurMethod='dimezisBlurViewSdk31Plus'
-											intensity={Math.min(
-												60,
-												Math.max(16, blurRadius),
-											)}
-											tint={dark ? 'dark' : 'light'}
+						{itemWidth > 0 && rawIndex >= 0 && (
+							<Animated.View
+								pointerEvents='none'
+								style={[
+									styles.pill,
+									{
+										width: itemWidth,
+										backgroundColor: 'transparent',
+										borderWidth: 1,
+										borderColor: dark
+											? 'rgba(255, 255, 255, 0.28)'
+											: isMono
+												? 'rgba(0, 0, 0, 0.12)'
+												: 'rgba(60, 60, 67, 0.22)',
+										shadowColor: '#000000',
+										shadowOpacity: 0.1,
+										shadowRadius: 5,
+										shadowOffset: { width: 0, height: 2 },
+										elevation: 3,
+									},
+									pillStyle,
+								]}
+							>
+								{isGlass && (
+									<>
+										{/* 透镜层：直接对底栏上方的真实内容再模糊一次，形成玻璃厚度感 */}
+										{showBlur && (
+											<BlurView
+												blurTarget={blurTarget}
+												blurMethod='dimezisBlurViewSdk31Plus'
+												intensity={Math.min(60, Math.max(16, blurRadius))}
+												tint={dark ? 'dark' : 'light'}
+												style={StyleSheet.absoluteFill}
+											/>
+										)}
+										<RNView
+											style={[
+												StyleSheet.absoluteFill,
+												{
+													backgroundColor: dark
+														? 'rgba(255, 255, 255, 0.08)'
+														: isMono
+															? 'rgba(255, 255, 255, 0.55)'
+															: 'rgba(255, 255, 255, 0.16)',
+												},
+											]}
+										/>
+										<LinearGradient
+											colors={
+												dark
+													? ([
+															'rgba(255, 255, 255, 0.34)',
+															'rgba(255, 255, 255, 0.02)',
+														] as [string, string])
+													: ([
+															'rgba(255, 255, 255, 0.9)',
+															'rgba(255, 255, 255, 0.04)',
+														] as [string, string])
+											}
+											start={{ x: 0.1, y: 0 }}
+											end={{ x: 0.65, y: 1 }}
 											style={StyleSheet.absoluteFill}
 										/>
-									)}
-									<RNView
-										style={[
-											StyleSheet.absoluteFill,
-											{
-												backgroundColor: dark
-													? 'rgba(255, 255, 255, 0.06)'
-													: 'rgba(255, 255, 255, 0.16)',
-											},
-										]}
-									/>
-									<LinearGradient
-										colors={
-											dark
-												? ([
-														'rgba(255, 255, 255, 0.34)',
-														'rgba(255, 255, 255, 0.02)',
-													] as [string, string])
-												: ([
-														'rgba(255, 255, 255, 0.9)',
-														'rgba(255, 255, 255, 0.04)',
-													] as [string, string])
-										}
-										start={{ x: 0.1, y: 0 }}
-										end={{ x: 0.65, y: 1 }}
-										style={StyleSheet.absoluteFill}
-									/>
-									<LinearGradient
-										colors={[
-											'rgba(0, 0, 0, 0)',
-											dark
-												? 'rgba(0, 0, 0, 0.18)'
-												: 'rgba(0, 0, 0, 0.05)',
-										]}
-										start={{ x: 0.5, y: 0.55 }}
-										end={{ x: 0.5, y: 1 }}
-										style={StyleSheet.absoluteFill}
-									/>
-									<RNView style={styles.pillTopLight} />
-								</>
-							)}
-						</Animated.View>
-					)}
+										<LinearGradient
+											colors={[
+												'rgba(0, 0, 0, 0)',
+												dark ? 'rgba(0, 0, 0, 0.18)' : 'rgba(0, 0, 0, 0.05)',
+											]}
+											start={{ x: 0.5, y: 0.55 }}
+											end={{ x: 0.5, y: 1 }}
+											style={StyleSheet.absoluteFill}
+										/>
+										<RNView style={styles.pillTopLight} />
+									</>
+								)}
+							</Animated.View>
+						)}
 
-					{visibleItems.map((item) => {
-						const def = TAB_DEFS[item.id]
-						const skin = skinIcons?.[def.skinKey]
+						{visibleItems.map((item) => {
+							const def = TAB_DEFS[item.id]
+							const skin = skinIcons?.[def.skinKey]
 
-						return (
-							<TabButton
-								key={item.id}
-								id={item.id}
-								label={def.label}
-								icon={def.icon}
-								selected={item.id === routeId}
-								skinIcon={skin}
-								tint={tokens.icon}
-								tintMuted={tokens.iconMuted}
-								showLabel={showLabels}
-								onPress={() => go(item.id)}
-							/>
-						)
+							return (
+								<TabButton
+									key={item.id}
+									id={item.id}
+									label={def.label}
+									icon={def.icon}
+									selected={item.id === routeId}
+									skinIcon={skin}
+									tint={tokens.icon}
+									tintMuted={tokens.iconMuted}
+									showLabel={showLabels}
+									onPress={() => go(item.id)}
+								/>
+							)
 						})}
 					</RNView>
 				</GestureDetector>
@@ -550,13 +555,9 @@ const TabButton = memo(function TabButton({
 			style={styles.item}
 			onPressIn={() => {
 				scale.value = withSpring(PRESS_SCALE, SPRING_PRESS)
-				void Haptics.selectionAsync().catch(() => undefined)
 			}}
 			onLongPress={() => {
 				scale.value = withSpring(LONG_PRESS_SCALE, SPRING_LONG_PRESS)
-				void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
-					() => undefined,
-				)
 			}}
 			onPressOut={() => {
 				scale.value = withSpring(1, SPRING_RELEASE)

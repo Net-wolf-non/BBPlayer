@@ -31,13 +31,14 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { scheduleOnRN } from 'react-native-worklets'
 
+import { useCustomTabBarMetrics } from '@/components/navigation/CustomTabBarContext'
 import useCurrentTrack from '@/hooks/player/useCurrentTrack'
 import useSmoothProgress from '@/hooks/player/useSmoothProgress'
 import useStablePlaybackIndicator from '@/hooks/player/useStablePlaybackIndicator'
-import { useCustomTabBarMetrics } from '@/components/navigation/CustomTabBarContext'
 import {
 	nowPlayingBarStore$,
 	shouldHideMiniPlayer,
+	shouldHideNowPlayingBar,
 } from '@/hooks/stores/nowPlayingBarStore'
 import useAppStore from '@/hooks/stores/useAppStore'
 import { usePlayerQueueSheetStore } from '@/hooks/stores/usePlayerQueueSheetStore'
@@ -69,7 +70,7 @@ const playPause = async (showingPause: boolean) => {
 
 function NowPlayingBar() {
 	const segments = useSegments()
-	// mini 播放条常驻：只避开全屏播放器/引导页/测试页，设置页与各文件夹页面都保留。
+	// mini 播放条常驻：避开全屏播放器、引导页、设置页和测试页，其余页面保留。
 	const shouldShow = !shouldHideMiniPlayer(segments.join('/'))
 
 	if (!shouldShow) {
@@ -80,7 +81,7 @@ function NowPlayingBar() {
 }
 
 const NowPlayingBarContent = memo(function NowPlayingBarContent() {
-	const { colors } = useTheme()
+	const { colors, dark } = useTheme()
 	const { isPlaying, isBuffering } = useStablePlaybackIndicator()
 	const currentTrack = useCurrentTrack()
 	const router = useRouter()
@@ -89,7 +90,6 @@ const NowPlayingBarContent = memo(function NowPlayingBarContent() {
 	const isVisible = currentTrack !== null
 	const segments = useSegments()
 	const backgroundColor = useValue(nowPlayingBarStore$.backgroundColor)
-	const tabBarHeight = useValue(nowPlayingBarStore$.bottomTabBarHeight)
 	// 宽屏导航栏常驻根布局，所有显示播放条的页面都给它让出同样的宽度。
 	const railWidth = useContext(NativeTabRailWidthContext)
 
@@ -97,16 +97,22 @@ const NowPlayingBarContent = memo(function NowPlayingBarContent() {
 		nowPlayingBarStore$.retainedBottomTabBarHeight,
 	)
 
-	const bottomBarHeight =
-		segments[0] === '(tabs)'
-			? tabBarHeight
-			: segments[0] === 'modal'
-				? retainedBottomTabBarHeight
-				: 0
-
 	const nowPlayingBarStyle = useAppStore((s) => s.settings.nowPlayingBarStyle)
 	const pureWhiteBackground = useAppStore((s) => s.settings.pureWhiteBackground)
 	const customTabBar = useCustomTabBarMetrics()
+
+	// 悬浮底栏在播放列表等二级页同样常驻，播放条要浮在它上方而不是被压住；
+	// 这些页面不会上报 tab 高度，直接用上下文里的占用高度。
+	const tabBarVisible =
+		customTabBar.enabled &&
+		segments[0] !== 'modal' &&
+		!shouldHideNowPlayingBar(segments.join('/'))
+	const bottomBarHeight =
+		segments[0] === 'modal'
+			? retainedBottomTabBarHeight
+			: tabBarVisible
+				? customTabBar.occupiedHeight
+				: 0
 
 	const finalPlayingIndicator = isPlaying ? 'pause' : 'play'
 
@@ -268,11 +274,16 @@ const NowPlayingBarContent = memo(function NowPlayingBarContent() {
 									(nowPlayingBarStyle === 'bottom' ? 0 : 32),
 							},
 							{
+								// 白底主题下也保持半透明玻璃胶囊，不再用实心白底+黑描边
 								backgroundColor: pureWhiteBackground
-									? colors.background
+									? dark
+										? 'rgba(30, 30, 34, 0.62)'
+										: 'rgba(250, 250, 252, 0.62)'
 									: (backgroundColor ?? colors.elevation.level2),
 								borderColor: pureWhiteBackground
-									? '#000000'
+									? dark
+										? 'rgba(255, 255, 255, 0.18)'
+										: 'rgba(0, 0, 0, 0.06)'
 									: colors.outlineVariant,
 								borderWidth: pureWhiteBackground ? 1 : 0,
 								paddingBottom: bottomPadding,
@@ -486,11 +497,11 @@ const styles = StyleSheet.create({
 		shadowColor: '#000',
 		shadowOffset: {
 			width: 0,
-			height: 3,
+			height: 4,
 		},
-		shadowOpacity: 0.29,
-		shadowRadius: 4.65,
-		elevation: 7,
+		shadowOpacity: 0.16,
+		shadowRadius: 12,
+		elevation: 8,
 	},
 	nowPlayingBarContent: {
 		flexDirection: 'row',
