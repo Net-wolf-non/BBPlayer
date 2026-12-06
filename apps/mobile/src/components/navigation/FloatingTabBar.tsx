@@ -152,6 +152,10 @@ function FloatingTabBarInner({
 	const didInitPill = useRef(false)
 
 	useEffect(() => {
+		// 二级页（设置、全部统计等）不属于任何底栏 Tab，指示器保持原位，
+		// 否则会先退回第一个按钮，返回时再滑到当前按钮。
+		if (rawIndex < 0) return
+
 		const next = activeIndex * itemWidth
 
 		targetX.value = next
@@ -165,7 +169,7 @@ function FloatingTabBarInner({
 
 		// 指示器用欠阻尼弹簧追目标，途中被拉长、到位再合拢
 		pillX.value = withSpring(next, SPRING_TRAVEL)
-	}, [activeIndex, itemWidth, pillX, targetX])
+	}, [activeIndex, itemWidth, pillX, rawIndex, targetX])
 
 	const pillBaseRadius = (metrics.barHeight - 12) / 2
 
