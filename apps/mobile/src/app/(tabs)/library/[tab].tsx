@@ -1,5 +1,5 @@
 import Icon from '@react-native-vector-icons/material-design-icons'
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useLocalSearchParams } from 'expo-router'
 import { useEffect, useState, useTransition } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Text, useTheme } from 'react-native-paper'
@@ -8,6 +8,7 @@ import { SceneMap, TabBar, TabView } from 'react-native-tab-view'
 
 import NativeTabPage from '@/components/NativeTabPage'
 import SkinAppbarBackground from '@/components/navigation/SkinAppbarBackground'
+import DownloadedListComponent from '@/features/library/download/DownloadedList'
 import FavoriteFolderListComponent from '@/features/library/favorite/FavoriteFolderList'
 import LocalPlaylistListComponent from '@/features/library/local/LocalPlaylistList'
 import { YearInReviewBanner } from '@/features/yearInReview/YearInReviewBanner'
@@ -17,7 +18,7 @@ import { markPerfInteractive } from '@/lib/performance'
 
 const renderScene = SceneMap({
 	local: LocalPlaylistListComponent,
-	download: () => null,
+	download: DownloadedListComponent,
 	favorite: FavoriteFolderListComponent,
 })
 
@@ -35,7 +36,6 @@ export enum Tabs {
 
 function LibraryContent() {
 	const [index, setIndex] = useState(Tabs.Local)
-	const router = useRouter()
 	const [_, startTransition] = useTransition()
 	const insets = useSafeAreaInsets()
 	const { width, fontScale } = useResponsiveLayout()
@@ -104,12 +104,6 @@ function LibraryContent() {
 					)}
 					swipeEnabled={false}
 					onIndexChange={(i) => {
-						// 「下载」在音乐库里只作为入口，点击后打开完整的下载管理页。
-						if (i === Tabs.Download) {
-							router.navigate('/downloaded')
-
-							return
-						}
 						startTransition(() => {
 							setIndex(i)
 						})

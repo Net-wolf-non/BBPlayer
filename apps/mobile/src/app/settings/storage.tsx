@@ -133,7 +133,7 @@ export default function StorageSettingsPage() {
 				icon: 'download',
 				color: colors.secondary,
 				value: usage.downloadBytes,
-				onPress: () => router.navigate('/downloaded'),
+				onPress: () => router.navigate('/library/1' as never),
 			},
 			{
 				key: 'other',

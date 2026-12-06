@@ -13,9 +13,8 @@ import {
 	PermissionsAndroid,
 } from 'react-native'
 import { Touchable } from 'react-native-gesture-handler'
-import { Appbar, Divider, Surface, Text, useTheme } from 'react-native-paper'
+import { Divider, Surface, Text, useTheme } from 'react-native-paper'
 import { Searchbar as SearchBar } from 'react-native-paper'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import ActivityIndicator from '@/components/common/ActivityIndicator'
 import CoverWithPlaceHolder from '@/components/common/CoverWithPlaceHolder'
@@ -25,6 +24,7 @@ import UniversalCheckbox from '@/components/common/UniversalCheckbox'
 import { alert } from '@/components/modals/AlertModal'
 import ExportDownloadsProgressModal from '@/components/modals/settings/ExportDownloadsProgressModal'
 import { useTrackSelection } from '@/features/playlist/local/hooks/useTrackSelection'
+import useCurrentTrack from '@/hooks/player/useCurrentTrack'
 import { useRemoveDownloadsMutation } from '@/hooks/mutations/orpheus'
 import {
 	useCompletedDownloads,
@@ -244,10 +244,9 @@ function DownloadedItem({
 	)
 }
 
-export default function DownloadedPage() {
+function DownloadedListComponent() {
 	const { colors } = useTheme()
 	const router = useRouter()
-	const insets = useSafeAreaInsets()
 
 	const exportSheetRef = useRef<TrueSheetType>(null)
 
@@ -264,7 +263,6 @@ export default function DownloadedPage() {
 	)
 
 	const [searchQuery, setSearchQuery] = useState('')
-	const [isSearching, setIsSearching] = useState(false)
 
 	const filteredTasks = (() => {
 		if (!searchQuery.trim()) return completedTasks
@@ -497,9 +495,11 @@ export default function DownloadedPage() {
 		],
 	)
 
+	const haveTrack = useCurrentTrack()
+
 	if (isPending) {
 		return (
-			<View style={[styles.container, { backgroundColor: colors.background }]}>
+			<View style={styles.container}>
 				<ActivityIndicator
 					size='large'
 					color={colors.primary}
@@ -510,72 +510,76 @@ export default function DownloadedPage() {
 	}
 
 	return (
-		<View style={[styles.container, { backgroundColor: colors.background }]}>
-			<Appbar.Header elevated>
-				<Appbar.BackAction
-					onPress={() => (selectMode ? exitSelectMode() : router.back())}
-				/>
-				<Appbar.Content
-					title={selectMode ? `已选择 ${selected.size} 项` : '下载管理'}
-				/>
-				{selectMode ? (
-					<>
-						<Appbar.Action
-							testID='downloaded-select-all'
-							icon='select-all'
-							onPress={() =>
-								setSelected(new Set(filteredTasks.map((t) => t.id)))
-							}
-						/>
-						<Appbar.Action
-							testID='downloaded-invert-selection'
-							icon='select-compare'
-							onPress={invertSelection}
-						/>
-						<Appbar.Action
-							testID='downloaded-delete-selected'
-							icon='trash-can-outline'
-							onPress={handleBatchDelete}
-							disabled={selected.size === 0}
-						/>
-						<Appbar.Action
-							testID='downloaded-export-selected'
-							icon='export-variant'
-							onPress={handleExport}
-							disabled={selected.size === 0}
-						/>
-					</>
-				) : (
-					<>
-						<Appbar.Action
-							testID='downloaded-search'
-							icon='magnify'
-							onPress={() => setIsSearching(!isSearching)}
-						/>
-						<Appbar.Action
-							testID='downloaded-open-tasks'
-							icon='progress-download'
-							onPress={() => router.navigate('/download')}
-						/>
-						<Appbar.Action
-							testID='downloaded-export'
-							icon='export-variant'
-							onPress={handleExport}
-							disabled={completedTasks.length === 0}
-						/>
-					</>
-				)}
-			</Appbar.Header>
-
-			{isSearching && !selectMode && (
-				<SearchBar
-					placeholder='搜索已下载歌曲'
-					onChangeText={setSearchQuery}
-					value={searchQuery}
-					style={styles.searchbar}
-					onIconPress={() => setIsSearching(false)}
-				/>
-			)}
+		<View style={styles.container}>
+			<View style={styles.headerContainer}>
+				<Text
+					variant='titleMedium'
+					style={styles.headerTitle}
+				>
+					{selectMode ? `已选择 ${selected.size} 项` : '已下载'}
+				</Text>
+				<View style={styles.headerActionsContainer}>
+					{selectMode ? (
+						<>
+							<IconButton
+								icon='select-all'
+								size={20}
+								onPress={() =>
+									setSelected(new Set(filteredTasks.map((t) => t.id)))
+								}
+							/>
+							<IconButton
+								icon='select-compare'
+								size={20}
+								onPress={invertSelection}
+							/>
+							<IconButton
+								icon='trash-can-outline'
+								size={20}
+								onPress={handleBatchDelete}
+								disabled={selected.size === 0}
+							/>
+							<IconButton
+								icon='export-variant'
+								size={20}
+								onPress={handleExport}
+								disabled={selected.size === 0}
+							/>
+							<IconButton
+								icon='close'
+								size={20}
+								onPress={exitSelectMode}
+							/>
+						</>
+					) : (
+						<>
+							<Text variant='bodyMedium'>
+								{completedTasks.length}&thinsp;首
+							</Text>
+							<IconButton
+								icon='export-variant'
+								size={20}
+								onPress={handleExport}
+								disabled={completedTasks.length === 0}
+							/>
+							<IconButton
+								icon='progress-download'
+								size={20}
+								accessibilityLabel='下载进度'
+								onPress={() => router.navigate('/download')}
+							/>
+						</>
+					)}
+				</View>
+			</View>
+			<SearchBar
+				placeholder='搜索已下载歌曲'
+				onChangeText={setSearchQuery}
+				value={searchQuery}
+				mode='bar'
+				style={styles.searchbar}
+				inputStyle={styles.searchInput}
+			/>
 
 			<View style={styles.listContainer}>
 				<LegendList
@@ -586,8 +590,9 @@ export default function DownloadedPage() {
 					recycleItems
 					ItemSeparatorComponent={() => <Divider />}
 					contentContainerStyle={{
-						paddingBottom: insets.bottom + 70,
+						paddingBottom: haveTrack ? 90 : 10,
 					}}
+					showsVerticalScrollIndicator={false}
 					ListEmptyComponent={
 						<View style={styles.emptyContainer}>
 							<Text variant='bodyLarge'>没有已下载的歌曲</Text>
@@ -606,15 +611,29 @@ export default function DownloadedPage() {
 }
 
 const styles = StyleSheet.create({
-	container: { flex: 1 },
+	container: { flex: 1, marginHorizontal: 16 },
+	headerContainer: {
+		minHeight: 48,
+		marginBottom: 4,
+		flexDirection: 'row',
+		alignItems: 'center',
+		justifyContent: 'space-between',
+		flexWrap: 'wrap',
+		columnGap: 8,
+	},
+	headerTitle: { fontWeight: 'bold' },
+	headerActionsContainer: {
+		flexDirection: 'row',
+		alignItems: 'center',
+	},
 	listContainer: { flex: 1 },
 	searchbar: {
-		margin: 8,
-		elevation: 0,
-		backgroundColor: 'transparent',
-		borderBottomWidth: 1,
-		borderBottomColor: 'rgba(0,0,0,0.1)',
+		borderRadius: 9999,
+		textAlign: 'center',
+		height: 45,
+		marginBottom: 12,
 	},
+	searchInput: { alignSelf: 'center' },
 	rectButton: { paddingVertical: 4 },
 	surface: {
 		overflow: 'hidden',
@@ -648,3 +667,5 @@ const styles = StyleSheet.create({
 		paddingTop: 100,
 	},
 })
+
+export default DownloadedListComponent

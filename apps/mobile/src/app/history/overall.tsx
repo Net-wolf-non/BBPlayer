@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native'
 import { Appbar, Surface, Text, useTheme } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { useCustomTabBarMetrics } from '@/components/navigation/CustomTabBarContext'
 import { HistoryListItem } from '@/features/history/HistoryListItem'
 import { TrackListItemSkeletonGroup } from '@/features/playlist/skeletons/PlaylistSkeleton'
 import useCurrentTrack from '@/hooks/player/useCurrentTrack'
@@ -87,6 +88,7 @@ export default function OverallHistoryPage() {
 	const router = useRouter()
 	const insets = useSafeAreaInsets()
 	const haveTrack = useCurrentTrack()
+	const customTabBar = useCustomTabBarMetrics()
 
 	const {
 		data: historyData,
@@ -155,7 +157,9 @@ export default function OverallHistoryPage() {
 				keyExtractor={keyExtractor}
 				recycleItems
 				contentContainerStyle={{
-					paddingBottom: haveTrack ? 70 + insets.bottom : insets.bottom,
+					paddingBottom: haveTrack
+						? 70 + insets.bottom + customTabBar.occupiedHeight
+						: insets.bottom + customTabBar.occupiedHeight,
 				}}
 				onEndReached={onEndReached}
 				onEndReachedThreshold={0.8}

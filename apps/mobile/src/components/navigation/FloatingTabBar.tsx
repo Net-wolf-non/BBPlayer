@@ -2,7 +2,7 @@ import { BlurView } from 'expo-blur'
 import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import { usePathname, useRouter, useSegments } from 'expo-router'
-import { memo, useEffect, useMemo, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import type { ComponentRef, RefObject } from 'react'
 import { Pressable, StyleSheet, View as RNView, type View } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
@@ -148,10 +148,21 @@ function FloatingTabBarInner({
 		itemWidthSV.value = itemWidth
 	}, [itemWidth, itemWidthSV])
 
+	// 首次拿到宽度时直接落位，避免从设置等二级页返回时指示器从第一个按钮滑过来
+	const didInitPill = useRef(false)
+
 	useEffect(() => {
 		const next = activeIndex * itemWidth
 
 		targetX.value = next
+
+		if (!didInitPill.current && itemWidth > 0) {
+			didInitPill.current = true
+			pillX.value = next
+
+			return
+		}
+
 		// 指示器用欠阻尼弹簧追目标，途中被拉长、到位再合拢
 		pillX.value = withSpring(next, SPRING_TRAVEL)
 	}, [activeIndex, itemWidth, pillX, targetX])
