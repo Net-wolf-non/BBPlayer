@@ -9,6 +9,7 @@ import { LegendList } from '@legendapp/list/react-native'
 import { TrueSheet } from '@lodev09/react-native-true-sheet'
 import type { RefObject } from 'react'
 import { useCallback, useMemo, useRef, useState } from 'react'
+import { useSegments } from 'expo-router'
 import type { ScrollViewInstance } from 'react-native'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import SquircleView from 'react-native-fast-squircle'
@@ -23,6 +24,7 @@ import type { MD3Theme } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import ActivityIndicator from '@/components/common/ActivityIndicator'
+import { useCustomTabBarMetrics } from '@/components/navigation/CustomTabBarContext'
 import CoverWithPlaceHolder from '@/components/common/CoverWithPlaceHolder'
 import useCurrentTrack from '@/hooks/player/useCurrentTrack'
 import usePreventRemove from '@/hooks/router/usePreventRemove'
@@ -268,6 +270,11 @@ export function LocalTrackList({
 }: LocalTrackListProps) {
 	const haveTrack = useCurrentTrack()
 	const insets = useSafeAreaInsets()
+	const segments = useSegments()
+	const customTabBar = useCustomTabBarMetrics()
+	// 二级页没有 NativeTabPage 的底栏占位，列表要自己补出悬浮底栏的高度
+	const tabBarPadding =
+		segments[0] === '(tabs)' ? 0 : customTabBar.occupiedHeight
 	const theme = useTheme()
 
 	const isReadOnly =
@@ -394,7 +401,9 @@ export function LocalTrackList({
 				keyExtractor={keyExtractor}
 				contentContainerStyle={{
 					pointerEvents: menuState.visible ? 'none' : 'auto',
-					paddingBottom: haveTrack ? 70 + insets.bottom : insets.bottom,
+					paddingBottom: haveTrack
+						? 70 + insets.bottom + tabBarPadding
+						: insets.bottom + tabBarPadding,
 				}}
 				showsVerticalScrollIndicator={false}
 				ListFooterComponent={

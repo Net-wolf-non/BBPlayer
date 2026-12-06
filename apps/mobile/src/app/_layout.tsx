@@ -505,7 +505,7 @@ function RootLayout() {
 						name='overlay.now_playing_bar'
 						scope={ProjectScope.Player}
 					>
-						<NowPlayingBar />
+						<NowPlayingBar blurTarget={blurTargetRef} />
 					</SilentErrorBoundary>
 				</CustomTabBarProvider>
 				</NavigationRailProvider>

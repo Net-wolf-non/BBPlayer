@@ -1,8 +1,10 @@
 import { Orpheus, useAdjacentTracks } from '@bbplayer/orpheus'
 import { useValue } from '@legendapp/state/react'
+import { BlurView } from 'expo-blur'
 import { Image } from 'expo-image'
 import { useRouter, useSegments } from 'expo-router'
-import { memo, useContext, useEffect, useLayoutEffect, useRef } from 'react'
+import { memo, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { ComponentRef, RefObject } from 'react'
 import type { ViewInstance } from 'react-native'
 import {
 	Platform,
@@ -68,7 +70,11 @@ const playPause = async (showingPause: boolean) => {
 	}
 }
 
-function NowPlayingBar() {
+function NowPlayingBar({
+	blurTarget,
+}: {
+	blurTarget: RefObject<ComponentRef<typeof View> | null>
+}) {
 	const segments = useSegments()
 	// mini 播放条常驻：避开全屏播放器、引导页、设置页和测试页，其余页面保留。
 	const shouldShow = !shouldHideMiniPlayer(segments.join('/'))
@@ -77,10 +83,14 @@ function NowPlayingBar() {
 		return null
 	}
 
-	return <NowPlayingBarContent />
+	return <NowPlayingBarContent blurTarget={blurTarget} />
 }
 
-const NowPlayingBarContent = memo(function NowPlayingBarContent() {
+const NowPlayingBarContent = memo(function NowPlayingBarContent({
+	blurTarget,
+}: {
+	blurTarget: RefObject<ComponentRef<typeof View> | null>
+}) {
 	const { colors, dark } = useTheme()
 	const { isPlaying, isBuffering } = useStablePlaybackIndicator()
 	const currentTrack = useCurrentTrack()
@@ -241,6 +251,16 @@ const NowPlayingBarContent = memo(function NowPlayingBarContent() {
 
 	const bottomPadding = isDocked && bottomBarHeight === 0 ? insets.bottom : 0
 
+	// 玻璃胶囊用真实背景模糊，避免半透明底色把下面的列表文字透出来
+	const capsuleRadius = nowPlayingBarStyle === 'bottom' ? 12 : 24
+	const [blurReady, setBlurReady] = useState(false)
+
+	useEffect(() => {
+		const frame = requestAnimationFrame(() => setBlurReady(true))
+
+		return () => cancelAnimationFrame(frame)
+	}, [])
+
 	const reduceMotion = useReducedMotion()
 	// 沉浸模式下播放条瞬时显示/隐藏，不做任何过渡。
 	const disableTransition = reduceMotion
@@ -276,9 +296,7 @@ const NowPlayingBarContent = memo(function NowPlayingBarContent() {
 							{
 								// 白底主题下也保持半透明玻璃胶囊，不再用实心白底+黑描边
 								backgroundColor: pureWhiteBackground
-									? dark
-										? 'rgba(30, 30, 34, 0.55)'
-										: 'rgba(255, 255, 255, 0.42)'
+									? 'transparent'
 									: (backgroundColor ?? colors.elevation.level2),
 								borderColor: pureWhiteBackground
 									? dark
@@ -295,6 +313,35 @@ const NowPlayingBarContent = memo(function NowPlayingBarContent() {
 						]}
 						testID='now-playing-bar'
 					>
+						{pureWhiteBackground && (
+							<View
+								pointerEvents='none'
+								style={[
+									StyleSheet.absoluteFill,
+									{ borderRadius: capsuleRadius, overflow: 'hidden' },
+								]}
+							>
+								{blurReady && (
+									<BlurView
+										blurTarget={blurTarget}
+										blurMethod='dimezisBlurViewSdk31Plus'
+										intensity={55}
+										tint={dark ? 'dark' : 'light'}
+										style={StyleSheet.absoluteFill}
+									/>
+								)}
+								<View
+									style={[
+										StyleSheet.absoluteFill,
+										{
+											backgroundColor: dark
+												? 'rgba(20, 20, 24, 0.45)'
+												: 'rgba(255, 255, 255, 0.4)',
+										},
+									]}
+								/>
+							</View>
+						)}
 						<View
 							style={[
 								styles.nowPlayingBarContent,
