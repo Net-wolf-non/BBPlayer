@@ -6,11 +6,16 @@ import android.os.SystemClock
 import androidx.media3.common.Player
 
 /**
- * 睡眠定时器与「播完本首暂停」的统一控制器。
+ * 睡眠定时器与「播完本首暂停」的控制器。
  *
- * 和主流音乐 App 的定时关闭一致：到点只是提出停止请求，真正的暂停发生在曲末——
- * 正在放的那一首会完整放完，不会半首歌被掐断。手动「播完本首暂停」等价于
- * 截止时间为 0 的同一个请求，两者共用 [stopAtTrackEnd] 这一个挂起标记。
+ * 四档语义（和主流音乐 App 一致）：
+ * 1. 什么都不开：一直播，不打断。
+ * 2. 只开定时器：到点直接暂停，不管这首放没放完。
+ * 3. 定时器 + 「播完本首暂停」：到点不掐歌，等当前这一首放完再停。
+ * 4. 只开「播完本首暂停」：当前这一首放完就停。
+ *
+ * 定时器到点是否延后，只看用户有没有显式打开「播完本首暂停」，
+ * 不会像之前那样只要到点就自动变成曲末停止。
  */
 class SleepTimeController(private val player: Player) {
 
@@ -18,7 +23,7 @@ class SleepTimeController(private val player: Player) {
 
     private var internalStopTargetMs: Long? = null
 
-    /** 已提出停止请求，等当前曲目播完再暂停 */
+    /** 用户显式打开的「播完本首暂停」，与定时器相互独立，互不覆盖 */
     private var stopAtTrackEnd = false
 
     private val stopRunnable = Runnable {
@@ -26,7 +31,7 @@ class SleepTimeController(private val player: Player) {
     }
 
     /**
-     * 开启定时器
+     * 开启定时器（不会清掉已经手动打开的「播完本首暂停」）
      * @param durationMs 多少毫秒后停止
      */
     fun start(durationMs: Long) {
@@ -35,19 +40,20 @@ class SleepTimeController(private val player: Player) {
             return
         }
 
-        cancel()
+        cancelTimer()
 
         internalStopTargetMs = SystemClock.elapsedRealtime() + durationMs
 
         handler.postDelayed(stopRunnable, durationMs)
     }
 
-    /**
-     * 取消定时器，同时撤销还挂着的曲末停止请求
-     */
+    /** 取消定时器（保留手动的「播完本首暂停」开关） */
     fun cancel() {
+        cancelTimer()
+    }
+
+    private fun cancelTimer() {
         internalStopTargetMs = null
-        stopAtTrackEnd = false
         handler.removeCallbacks(stopRunnable)
     }
 
@@ -72,6 +78,11 @@ class SleepTimeController(private val player: Player) {
         stopAtTrackEnd = true
     }
 
+    /** 手动切换「播完本首暂停」开关 */
+    fun setStopAtTrackEnd(enabled: Boolean) {
+        stopAtTrackEnd = enabled
+    }
+
     /** 是否正等待当前曲目播完后暂停 */
     fun isStopAtTrackEndPending(): Boolean = stopAtTrackEnd
 
@@ -91,16 +102,12 @@ class SleepTimeController(private val player: Player) {
     }
 
     private fun performStop() {
-        // 到点时还在播：不掐歌，记下请求，等这一首播完
-        if (player.isPlaying) {
-            internalStopTargetMs = null
-            stopAtTrackEnd = true
-            return
-        }
+        cancelTimer()
 
-        // 到点时已经没在播（用户手动暂停、队列结束等），直接收尾
-        stopAtTrackEnd = false
+        // 用户显式要求「播完本首」：到点不掐歌，交给曲末那次暂停
+        if (stopAtTrackEnd) return
+
+        // 只开了定时器：到点立刻停，不管这首有没有放完
         player.pause()
-        cancel()
     }
 }

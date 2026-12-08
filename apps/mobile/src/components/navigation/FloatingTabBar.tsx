@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { shouldHideNowPlayingBar } from '@/hooks/stores/nowPlayingBarStore'
 import useAppStore from '@/hooks/stores/useAppStore'
+import { useModalStore } from '@/hooks/stores/useModalStore'
 import useSkinStore from '@/hooks/stores/useSkinStore'
 import useActiveSkin from '@/hooks/theme/useActiveSkin'
 import type { TabBarItemId } from '@/types/core/appStore'
@@ -221,7 +222,9 @@ function FloatingTabBarInner({
 	const isMono = tabBarStyle === 'floating'
 	// 纯白主题也走玻璃层：底栏本身是灰色半透明玻璃，选中项才是白色玻璃胶囊
 	const isGlass = tabBarStyle === 'glass' || isMono
-	const showBlur = isGlass && blurReady && blurRadius > 0
+	// 弹窗（Portal 上层独立窗口）打开时模糊目标被遮住，会糊出黑块，先关掉
+	const modalOpen = useModalStore((state: { modals: unknown[] }) => state.modals.length > 0)
+	const showBlur = isGlass && blurReady && blurRadius > 0 && !modalOpen
 
 	const tokens = useMemo(() => {
 		if (isMono) {

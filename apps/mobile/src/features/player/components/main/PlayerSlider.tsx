@@ -473,14 +473,16 @@ export function PlayerSlider({
 }
 
 const styles = StyleSheet.create({
-	podcastSlider: { width: '100%', height: 25 },
+	// 高度按 Material Slider 的最小交互尺寸给足 48dp：之前只有 25dp，
+	// 拖动只在细细的轨道附近才命中，手指稍微偏一点就滑不动。
+	podcastSlider: { width: '100%', height: 48 },
 	podcastTimeContainer: { width: '100%' },
 	root: {
 		width: '100%',
 		justifyContent: 'center',
 	},
 	slider: {
-		height: 25,
+		height: 48,
 		width: `${SLIDER_WIDTH_PERCENT}%` as const,
 		alignSelf: 'center',
 	},

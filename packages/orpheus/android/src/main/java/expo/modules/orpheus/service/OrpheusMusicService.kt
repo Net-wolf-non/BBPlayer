@@ -100,6 +100,9 @@ class OrpheusMusicService : MediaLibraryService() {
      * 之后切走它时不能再发一次，否则会多出一条播放记录；重新开始播放时清空
      */
     private var finishedAtQueueEndId: String? = null
+
+    /** 曲末暂停后把播放位置拨回刚播完那首时，忽略由此产生的这一次 discontinuity */
+    private var restoringStopAtTrackEnd = false
     private val durationCache = mutableMapOf<String, Long>()
     lateinit var shuffleManager: ShuffleManager
     lateinit var lyricsManager: UnifiedLyricsManager
@@ -728,14 +731,12 @@ class OrpheusMusicService : MediaLibraryService() {
         return sleepTimerManager?.getStopTimeMs()
     }
 
-    /** 手动「播完本首暂停」：与定时器共用同一个曲末停止请求 */
+    /** 手动「播完本首暂停」开关：与定时器相互独立 */
     fun setStopAtTrackEnd(enabled: Boolean) {
         if (enabled) {
             NativeLog.info(LogTags.SERVICE, "player.sleep_timer.stop_at_track_end")
-            sleepTimerManager?.requestStopAtTrackEnd()
-        } else {
-            sleepTimerManager?.cancelStopAtTrackEnd()
         }
+        sleepTimerManager?.setStopAtTrackEnd(enabled)
     }
 
     fun isStopAtTrackEndPending(): Boolean {
@@ -921,12 +922,33 @@ class OrpheusMusicService : MediaLibraryService() {
     /**
      * 曲末统一收尾：把定时器到点或手动「播完本首暂停」留下的请求兑现成暂停。
      * 与 onTrackFinished 同一时刻触发，后台不依赖 JS 线程存活。
+     *
+     * 暂停要「停在刚播完的那一首」：ExoPlayer 在曲末已经自动切到了下一首，
+     * 这里先暂停，再把播放位置拨回上一首的末尾，界面就不会跳歌。
      */
-    private fun applyPendingStopAtTrackEnd() {
+    private fun applyPendingStopAtTrackEnd(
+        restoreIndex: Int? = null,
+        restorePositionMs: Long = 0L
+    ) {
         val manager = sleepTimerManager ?: return
         if (!manager.consumeStopAtTrackEnd()) return
-        NativeLog.info(LogTags.SERVICE, "player.sleep_timer.paused_at_track_end")
-        player?.pause()
+        NativeLog.info(
+            LogTags.SERVICE,
+            "player.sleep_timer.paused_at_track_end",
+            mapOf(
+                "player.restore_index" to restoreIndex,
+                "player.current_index" to player?.currentMediaItemIndex,
+            ),
+        )
+        val p = player ?: return
+        p.pause()
+        // 回到刚播完的那一首上，保持「停在当前这一首」
+        if (restoreIndex != null && restoreIndex >= 0 &&
+            restoreIndex < p.mediaItemCount && p.currentMediaItemIndex != restoreIndex
+        ) {
+            restoringStopAtTrackEnd = true
+            p.seekTo(restoreIndex, restorePositionMs.coerceAtLeast(0L))
+        }
     }
 
     private fun sendTrackFinishedEvent(trackId: String, finalPosition: Double, duration: Double) {
@@ -1133,6 +1155,11 @@ class OrpheusMusicService : MediaLibraryService() {
                 newPosition: Player.PositionInfo,
                 reason: Int
             ) {
+                if (restoringStopAtTrackEnd) {
+                    restoringStopAtTrackEnd = false
+                    return
+                }
+
                 val isAutoTransition = reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION
                 val isIndexChanged = oldPosition.mediaItemIndex != newPosition.mediaItemIndex
                 val trackChanged = oldPosition.mediaItem?.mediaId != newPosition.mediaItem?.mediaId
@@ -1168,7 +1195,10 @@ class OrpheusMusicService : MediaLibraryService() {
                     // 播完队列最后一首时已经发过，这里切走它不再重复发
                     if (lastMediaItem.mediaId == finishedAtQueueEndId) {
                         finishedAtQueueEndId = null
-                        applyPendingStopAtTrackEnd()
+                        applyPendingStopAtTrackEnd(
+                            oldPosition.mediaItemIndex,
+                            oldPosition.positionMs
+                        )
                         return
                     }
                     val duration = durationCache[lastMediaItem.mediaId] ?: return
@@ -1179,7 +1209,10 @@ class OrpheusMusicService : MediaLibraryService() {
                         oldPosition.positionMs / 1000.0,
                         duration / 1000.0
                     )
-                    applyPendingStopAtTrackEnd()
+                    applyPendingStopAtTrackEnd(
+                        oldPosition.mediaItemIndex,
+                        oldPosition.positionMs
+                    )
                 }
             }
 

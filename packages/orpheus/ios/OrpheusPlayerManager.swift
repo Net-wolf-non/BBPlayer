@@ -1143,12 +1143,12 @@ class OrpheusPlayerManager: NSObject {
         
         sleepTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { [weak self] _ in
             guard let self else { return }
-            // 只清掉定时器本身，挂起标记留给曲末
+            // 只清掉定时器本身；曲末挂起标记由用户手动开关决定
             self.teardownSleepTimer()
-            if self.isPlaying() {
-                // 正在放的那一首要放完，暂停推迟到曲末（与主流音乐 App 一致）
-                self.pendingStopAtTrackEnd = true
+            if self.pendingStopAtTrackEnd {
+                // 用户显式要求「播完本首」：到点不掐歌，等这一首放完
             } else {
+                // 只开了定时器：到点立刻停
                 self.stayPausedAfterInterruption = true
                 self.pause()
             }
@@ -1156,8 +1156,8 @@ class OrpheusPlayerManager: NSObject {
     }
     
     func cancelSleepTimer() {
+        // 只取消定时器，保留用户手动打开的「播完本首暂停」
         teardownSleepTimer()
-        pendingStopAtTrackEnd = false
     }
 
     /// 只丢弃定时器本身，不动曲末停止请求

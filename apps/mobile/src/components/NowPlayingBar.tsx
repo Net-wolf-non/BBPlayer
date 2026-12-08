@@ -43,6 +43,7 @@ import {
 	shouldHideNowPlayingBar,
 } from '@/hooks/stores/nowPlayingBarStore'
 import useAppStore from '@/hooks/stores/useAppStore'
+import { useModalStore } from '@/hooks/stores/useModalStore'
 import { usePlayerQueueSheetStore } from '@/hooks/stores/usePlayerQueueSheetStore'
 import { NativeTabRailWidthContext } from '@/hooks/ui/useResponsiveLayout'
 import * as Haptics from '@/utils/haptics'
@@ -254,6 +255,9 @@ const NowPlayingBarContent = memo(function NowPlayingBarContent({
 	// 玻璃胶囊用真实背景模糊，避免半透明底色把下面的列表文字透出来
 	const capsuleRadius = nowPlayingBarStyle === 'bottom' ? 12 : 24
 	const [blurReady, setBlurReady] = useState(false)
+	// 弹窗是 Portal 渲染在上层的独立窗口，此时模糊目标被遮住，
+	// dimezisBlur 会抓不到内容而糊出一块黑色（尤其左下角），所以弹窗期间先关掉模糊。
+	const modalOpen = useModalStore((state: { modals: unknown[] }) => state.modals.length > 0)
 
 	useEffect(() => {
 		const frame = requestAnimationFrame(() => setBlurReady(true))
@@ -321,7 +325,7 @@ const NowPlayingBarContent = memo(function NowPlayingBarContent({
 									{ borderRadius: capsuleRadius, overflow: 'hidden' },
 								]}
 							>
-								{blurReady && (
+								{blurReady && !modalOpen && (
 									<BlurView
 										blurTarget={blurTarget}
 										blurMethod='dimezisBlurViewSdk31Plus'

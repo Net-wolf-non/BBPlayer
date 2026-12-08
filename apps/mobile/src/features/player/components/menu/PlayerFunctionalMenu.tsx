@@ -33,7 +33,8 @@ export function PlayerFunctionalMenu({
 	useEffect(() => {
 		if (menuVisible) {
 			sheetRef.current?.present().catch(() => {
-				// Ignore error
+				// 弹不出来就把状态收回去，否则「更多」按钮会一直处于已打开状态点不动
+				setMenuVisible(false)
 			})
 		} else {
 			if (isPresented.current) {

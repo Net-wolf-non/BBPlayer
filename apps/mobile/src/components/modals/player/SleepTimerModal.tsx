@@ -119,6 +119,9 @@ const SleepTimerModal = () => {
 						{pauseAfterCurrent ? '播完本首暂停（已开启）' : '播完本首暂停'}
 					</Button>
 					{remainingTime !== null && !pauseAfterCurrent && (
+						<Text style={styles.hintText}>定时器到点后直接暂停</Text>
+					)}
+					{pauseAfterCurrent && remainingTime !== null && (
 						<Text style={styles.hintText}>
 							定时器到点后会在本首播完时停止
 						</Text>

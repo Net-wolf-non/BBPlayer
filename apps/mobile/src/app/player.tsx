@@ -472,14 +472,14 @@ export default function PlayerPage() {
 						// 子树随之重新挂到新父 View 上，频谱的 Skia 画布和原生歌词视图会因此重建（闪一下、重新定位）。
 						// 固定不拍平，打开/关闭菜单只改属性，不动层级
 						collapsable={false}
-						style={[
-							styles.innerContainer,
-							{ pointerEvents: menuVisible ? 'none' : 'auto' },
-						]}
+						// 菜单打开时也不再整体关闭触摸：之前切到 none 会让右上角「更多」
+						// 完全点不动，sheet 一旦没正常 dismiss 就永久卡住。改成「更多」按钮
+						// 自己当开关，再点一次就收起菜单。
+						style={[styles.innerContainer, { pointerEvents: 'auto' }]}
 					>
 						<Computed>
 							<PlayerHeader
-								onMorePress={() => setMenuVisible(true)}
+								onMorePress={() => setMenuVisible((visible) => !visible)}
 								onBack={handleDismiss}
 								index={index}
 								scrollX={scrollX}
