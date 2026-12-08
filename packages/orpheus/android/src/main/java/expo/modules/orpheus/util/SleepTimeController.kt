@@ -73,6 +73,13 @@ class SleepTimeController(private val player: Player) {
         return System.currentTimeMillis() + remainingMs
     }
 
+    /** 定时器是否还在倒计时（已到点或没开都返回 false） */
+    fun isTimerPending(): Boolean {
+        val target = internalStopTargetMs ?: return false
+
+        return target - SystemClock.elapsedRealtime() > 0
+    }
+
     /** 手动「播完本首暂停」：不设截止时间，直接挂起到曲末 */
     fun requestStopAtTrackEnd() {
         stopAtTrackEnd = true
@@ -91,6 +98,9 @@ class SleepTimeController(private val player: Player) {
      * @return 本次是否消费了挂起请求
      */
     fun consumeStopAtTrackEnd(): Boolean {
+        // 定时器还没到点：用户要的是「到点之后再放完当前这首」，
+        // 中途任何一首自然结束都不能提前停，也不能把开关消费掉。
+        if (isTimerPending()) return false
         if (!stopAtTrackEnd) return false
         stopAtTrackEnd = false
         return true

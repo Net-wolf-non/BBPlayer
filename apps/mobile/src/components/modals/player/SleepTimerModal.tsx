@@ -17,7 +17,8 @@ const PRESET_DURATIONS = [15, 30, 45, 60] // in minutes
 
 const SleepTimerModal = () => {
 	const close = useModalStore((state) => state.close)
-	const { data: sleepTimerEndAt } = useSleepTimerEndTime()
+	const { data: sleepTimerEndAt, refetch: refetchSleepTimerEndAt } =
+		useSleepTimerEndTime()
 	const [remainingTime, setRemainingTime] = useState<number | null>(null)
 	const [customInputVisible, setCustomInputVisible] = useState(false)
 	const [customMinutes, setCustomMinutes] = useState('')
@@ -47,11 +48,14 @@ const SleepTimerModal = () => {
 		}
 	}, [sleepTimerEndAt])
 
+	// 选定时间后弹窗保持打开，方便连着调（只有「关闭」或点空白处才收起）
 	const handleSetTimer = async (minutes: number) => {
 		try {
 			await Orpheus.setSleepTimer(minutes * 60 * 1000)
-			toast.success('设置定时器成功')
-			close('SleepTimer')
+			toast.success(`已设置 ${minutes} 分钟`)
+			setCustomInputVisible(false)
+			setCustomMinutes('')
+			await refetchSleepTimerEndAt()
 		} catch (e) {
 			toastAndLogError('设置定时器失败', e, 'Modal.SleepTimer')
 		}
@@ -60,8 +64,9 @@ const SleepTimerModal = () => {
 	const handleCancelTimer = async () => {
 		try {
 			await Orpheus.cancelSleepTimer()
-			toast.success('取消定时器成功')
-			close('SleepTimer')
+			toast.success('已取消定时器')
+			await refetchSleepTimerEndAt()
+			await refetchStopAtTrackEnd()
 		} catch (e) {
 			toastAndLogError('取消定时器失败', e, 'Modal.SleepTimer')
 		}

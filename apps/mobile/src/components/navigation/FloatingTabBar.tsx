@@ -224,6 +224,10 @@ function FloatingTabBarInner({
 	const isGlass = tabBarStyle === 'glass' || isMono
 	// 弹窗（Portal 上层独立窗口）打开时模糊目标被遮住，会糊出黑块，先关掉
 	const modalOpen = useModalStore((state: { modals: unknown[] }) => state.modals.length > 0)
+	// 定时关闭弹窗打开时连底栏一起隐藏，弹窗只和播放页背景打交道
+	const sleepTimerOpen = useModalStore((state: { modals: { key: string }[] }) =>
+		state.modals.some((m) => m.key === 'SleepTimer'),
+	)
 	const showBlur = isGlass && blurReady && blurRadius > 0 && !modalOpen
 
 	const tokens = useMemo(() => {
@@ -362,6 +366,7 @@ function FloatingTabBarInner({
 	}
 
 	if (visibleItems.length === 0) return null
+	if (sleepTimerOpen) return null
 
 	return (
 		<RNView

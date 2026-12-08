@@ -258,6 +258,10 @@ const NowPlayingBarContent = memo(function NowPlayingBarContent({
 	// 弹窗是 Portal 渲染在上层的独立窗口，此时模糊目标被遮住，
 	// dimezisBlur 会抓不到内容而糊出一块黑色（尤其左下角），所以弹窗期间先关掉模糊。
 	const modalOpen = useModalStore((state: { modals: unknown[] }) => state.modals.length > 0)
+	// 定时关闭弹窗打开时不显示迷你播放器（它自己会盖住弹窗底部，看着很乱）
+	const sleepTimerOpen = useModalStore((state: { modals: { key: string }[] }) =>
+		state.modals.some((m) => m.key === 'SleepTimer'),
+	)
 
 	useEffect(() => {
 		const frame = requestAnimationFrame(() => setBlurReady(true))
@@ -266,6 +270,8 @@ const NowPlayingBarContent = memo(function NowPlayingBarContent({
 	}, [])
 
 	const reduceMotion = useReducedMotion()
+
+	if (sleepTimerOpen) return null
 	// 沉浸模式下播放条瞬时显示/隐藏，不做任何过渡。
 	const disableTransition = reduceMotion
 
