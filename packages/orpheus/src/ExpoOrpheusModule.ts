@@ -397,7 +397,8 @@ declare class NativeOrpheusModule extends NativeModule<OrpheusEvents> {
 	/**
 	 * 启动或替换睡眠定时器。
 	 *
-	 * Android 会在定时器触发时暂停播放。非正数时长会取消定时器。
+	 * 到点时如果还在播放，会把停止推迟到当前曲目播完（与主流音乐 App 的
+	 * 「播完当前歌曲后停止」一致），不会半首歌被掐断。非正数时长会取消定时器。
 	 */
 	setSleepTimer(durationMs: number): Promise<void>
 	/**
@@ -406,8 +407,16 @@ declare class NativeOrpheusModule extends NativeModule<OrpheusEvents> {
 	 * 没有仍在未来触发的定时器时返回 `null`。
 	 */
 	getSleepTimerEndTime(): Promise<number | null>
-	/** 取消当前睡眠定时器；没有定时器时不做任何事。 */
+	/** 取消当前睡眠定时器，同时撤销还挂着的曲末停止请求。 */
 	cancelSleepTimer(): Promise<void>
+	/**
+	 * 手动「播完本首暂停」：置为 true 后，当前曲目播完时暂停。
+	 *
+	 * 与定时器共用同一个曲末停止请求；关闭会撤销挂起。
+	 */
+	setStopAtTrackEnd(enabled: boolean): Promise<void>
+	/** 是否正等待当前曲目播完后暂停（定时器到点或手动开启都会置位）。 */
+	isStopAtTrackEndPending(): Promise<boolean>
 	/** 将单个曲目加入 Media3 离线下载队列。 */
 	downloadTrack(track: Track): Promise<void>
 	/**

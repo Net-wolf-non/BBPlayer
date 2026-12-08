@@ -16,6 +16,8 @@ export const orpheusQueryKeys = {
 	downloadTasks: () => [...orpheusQueryKeys.all, 'downloadTasks'] as const,
 	playerQueue: () => [...orpheusQueryKeys.all, 'playerQueue'] as const,
 	sleepTimer: () => [...orpheusQueryKeys.all, 'sleepTimerEndAt'] as const,
+	stopAtTrackEndPending: () =>
+		[...orpheusQueryKeys.all, 'stopAtTrackEndPending'] as const,
 	completedDownloads: () =>
 		[...orpheusQueryKeys.all, 'completedDownloads'] as const,
 }
@@ -188,5 +190,23 @@ export function useSleepTimerEndTime() {
 		queryKey: orpheusQueryKeys.sleepTimer(),
 		gcTime: 0,
 		staleTime: 0,
+	})
+}
+
+/**
+ * 是否正等待当前曲目播完后暂停（定时器到点或手动「播完本首暂停」）。
+ * 弹窗打开期间每秒刷新一次，曲末暂停后按钮状态能跟上。
+ */
+export function useStopAtTrackEndPending(enabled = true) {
+	return useTracedQuery({
+		span: { name: 'player.stop_at_track_end' },
+		queryFn: async () => {
+			return await Orpheus.isStopAtTrackEndPending()
+		},
+		queryKey: orpheusQueryKeys.stopAtTrackEndPending(),
+		enabled,
+		staleTime: 0,
+		gcTime: 0,
+		refetchInterval: enabled ? 1000 : false,
 	})
 }

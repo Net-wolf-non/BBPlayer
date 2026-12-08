@@ -728,6 +728,20 @@ class OrpheusMusicService : MediaLibraryService() {
         return sleepTimerManager?.getStopTimeMs()
     }
 
+    /** 手动「播完本首暂停」：与定时器共用同一个曲末停止请求 */
+    fun setStopAtTrackEnd(enabled: Boolean) {
+        if (enabled) {
+            NativeLog.info(LogTags.SERVICE, "player.sleep_timer.stop_at_track_end")
+            sleepTimerManager?.requestStopAtTrackEnd()
+        } else {
+            sleepTimerManager?.cancelStopAtTrackEnd()
+        }
+    }
+
+    fun isStopAtTrackEndPending(): Boolean {
+        return sleepTimerManager?.isStopAtTrackEndPending() == true
+    }
+
     var callback: MediaLibrarySession.Callback = @UnstableApi
     object : MediaLibrarySession.Callback {
 
@@ -904,6 +918,17 @@ class OrpheusMusicService : MediaLibraryService() {
         sendTrackFinishedEvent(mediaId, player.currentPosition / 1000.0, duration / 1000.0)
     }
 
+    /**
+     * 曲末统一收尾：把定时器到点或手动「播完本首暂停」留下的请求兑现成暂停。
+     * 与 onTrackFinished 同一时刻触发，后台不依赖 JS 线程存活。
+     */
+    private fun applyPendingStopAtTrackEnd() {
+        val manager = sleepTimerManager ?: return
+        if (!manager.consumeStopAtTrackEnd()) return
+        NativeLog.info(LogTags.SERVICE, "player.sleep_timer.paused_at_track_end")
+        player?.pause()
+    }
+
     private fun sendTrackFinishedEvent(trackId: String, finalPosition: Double, duration: Double) {
         // Notify local listeners
         trackEventListeners.forEach { it.onTrackFinished(trackId, finalPosition, duration) }
@@ -996,6 +1021,10 @@ class OrpheusMusicService : MediaLibraryService() {
                     serviceHandler.removeCallbacks(resumeSaveRunnable)
                     saveCurrentResumeRecord()
                     sendTrackPausedEvent()
+                    // 只有用户把 playWhenReady 关掉才算主动暂停；缓冲、失去焦点不算
+                    if (player?.playWhenReady == false) {
+                        sleepTimerManager?.cancelStopAtTrackEnd()
+                    }
                 }
             }
 
@@ -1139,6 +1168,7 @@ class OrpheusMusicService : MediaLibraryService() {
                     // 播完队列最后一首时已经发过，这里切走它不再重复发
                     if (lastMediaItem.mediaId == finishedAtQueueEndId) {
                         finishedAtQueueEndId = null
+                        applyPendingStopAtTrackEnd()
                         return
                     }
                     val duration = durationCache[lastMediaItem.mediaId] ?: return
@@ -1149,6 +1179,7 @@ class OrpheusMusicService : MediaLibraryService() {
                         oldPosition.positionMs / 1000.0,
                         duration / 1000.0
                     )
+                    applyPendingStopAtTrackEnd()
                 }
             }
 
@@ -1176,6 +1207,7 @@ class OrpheusMusicService : MediaLibraryService() {
                     serviceHandler.removeCallbacks(resumeSaveRunnable)
                     player?.currentMediaItem?.let { TrackResumeStorage.clear(it.mediaId) }
                     sendQueueEndTrackFinished()
+                    applyPendingStopAtTrackEnd()
                 } else if (playbackState == Player.STATE_IDLE) {
                     serviceHandler.removeCallbacks(resumeSaveRunnable)
                 }

@@ -1,12 +1,13 @@
 import { Orpheus } from '@bbplayer/orpheus'
-import { useValue } from '@legendapp/state/react'
 import { useEffect, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Dialog, Text, TextInput } from 'react-native-paper'
 
 import Button from '@/components/common/Button'
-import { useSleepTimerEndTime } from '@/hooks/queries/orpheus'
-import { pauseAfterCurrentTrack$ } from '@/lib/player/pauseAfterTrack'
+import {
+	useSleepTimerEndTime,
+	useStopAtTrackEndPending,
+} from '@/hooks/queries/orpheus'
 import { useModalStore } from '@/hooks/stores/useModalStore'
 import { toastAndLogError } from '@/utils/error-handling'
 import { formatDurationToHHMMSS } from '@/utils/time'
@@ -20,7 +21,9 @@ const SleepTimerModal = () => {
 	const [remainingTime, setRemainingTime] = useState<number | null>(null)
 	const [customInputVisible, setCustomInputVisible] = useState(false)
 	const [customMinutes, setCustomMinutes] = useState('')
-	const pauseAfterCurrent = useValue(pauseAfterCurrentTrack$)
+	const { data: stopAtTrackEndPending, refetch: refetchStopAtTrackEnd } =
+		useStopAtTrackEndPending()
+	const pauseAfterCurrent = stopAtTrackEndPending === true
 
 	useEffect(() => {
 		if (sleepTimerEndAt) {
@@ -100,10 +103,29 @@ const SleepTimerModal = () => {
 					<Button
 						testID='sleep-timer-after-current'
 						mode={pauseAfterCurrent ? 'contained' : 'outlined'}
-						onPress={() => pauseAfterCurrentTrack$.set(!pauseAfterCurrent)}
+						onPress={async () => {
+							try {
+								await Orpheus.setStopAtTrackEnd(!pauseAfterCurrent)
+								await refetchStopAtTrackEnd()
+							} catch (e) {
+								toastAndLogError(
+									'设置播完本首暂停失败',
+									e,
+									'Modal.SleepTimer',
+								)
+							}
+						}}
 					>
 						{pauseAfterCurrent ? '播完本首暂停（已开启）' : '播完本首暂停'}
 					</Button>
+					{remainingTime !== null && !pauseAfterCurrent && (
+						<Text style={styles.hintText}>
+							定时器到点后会在本首播完时停止
+						</Text>
+					)}
+					{pauseAfterCurrent && remainingTime === null && (
+						<Text style={styles.hintText}>本首播完后停止</Text>
+					)}
 				</View>
 				{customInputVisible ? (
 					<View style={styles.customInputContainer}>
@@ -178,6 +200,11 @@ const styles = StyleSheet.create({
 	pauseAfterRow: {
 		marginTop: 8,
 		marginBottom: 8,
+		alignItems: 'center',
+	},
+	hintText: {
+		marginTop: 6,
+		opacity: 0.6,
 	},
 	customInputContainer: {
 		flexDirection: 'row',

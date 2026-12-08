@@ -18,6 +18,8 @@ class OrpheusPlayerManager: NSObject {
     private var imageCache = NSCache<NSString, UIImage>()
     private var sleepTimer: Timer?
     private var sleepTimerEndTime: Date?
+    /// 定时器到点 / 手动「播完本首暂停」留下的曲末停止请求
+    private var pendingStopAtTrackEnd = false
 
     private var playbackSpeed: Float = 1.0
     private var nowPlayingArtworkUrl: String?
@@ -251,6 +253,16 @@ class OrpheusPlayerManager: NSObject {
         guard loadedTrackId != nil, !loadedTrackFinished else { return }
         beginTransitionTask()
         finishLoadedTrack(playedToEnd: true)
+
+        // 定时器到点或手动「播完本首暂停」：本首已经放完，停在这里，不再进下一首
+        if consumeStopAtTrackEnd() {
+            stayPausedAfterInterruption = true
+            wantsPlayback = false
+            player.pause()
+            endTransitionTask()
+            notifyPlaybackState()
+            return
+        }
 
         if repeatMode == .track, let trackId = loadedTrackId {
             // As on Android, each natural loop counts as a new start of the same track.
@@ -1130,16 +1142,45 @@ class OrpheusPlayerManager: NSObject {
         sleepTimerEndTime = Date().addingTimeInterval(interval)
         
         sleepTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { [weak self] _ in
-            self?.stayPausedAfterInterruption = true
-            self?.pause()
-            self?.cancelSleepTimer()
+            guard let self else { return }
+            // 只清掉定时器本身，挂起标记留给曲末
+            self.teardownSleepTimer()
+            if self.isPlaying() {
+                // 正在放的那一首要放完，暂停推迟到曲末（与主流音乐 App 一致）
+                self.pendingStopAtTrackEnd = true
+            } else {
+                self.stayPausedAfterInterruption = true
+                self.pause()
+            }
         }
     }
     
     func cancelSleepTimer() {
+        teardownSleepTimer()
+        pendingStopAtTrackEnd = false
+    }
+
+    /// 只丢弃定时器本身，不动曲末停止请求
+    private func teardownSleepTimer() {
         sleepTimer?.invalidate()
         sleepTimer = nil
         sleepTimerEndTime = nil
+    }
+
+    /// 手动「播完本首暂停」：与定时器共用同一个曲末停止请求
+    func setStopAtTrackEnd(_ enabled: Bool) {
+        pendingStopAtTrackEnd = enabled
+    }
+
+    func isStopAtTrackEndPending() -> Bool {
+        return pendingStopAtTrackEnd
+    }
+
+    /// 曲末调用：有挂起的停止请求就消费掉，由调用方暂停
+    private func consumeStopAtTrackEnd() -> Bool {
+        guard pendingStopAtTrackEnd else { return false }
+        pendingStopAtTrackEnd = false
+        return true
     }
     
     func getSleepTimerEndTime() -> Double? {

@@ -286,6 +286,14 @@ public class ExpoOrpheusModule: Module {
         OrpheusPlayerManager.shared.cancelSleepTimer()
     }.runOnQueue(.main)
 
+    AsyncFunction("setStopAtTrackEnd") { (enabled: Bool) in
+        OrpheusPlayerManager.shared.setStopAtTrackEnd(enabled)
+    }.runOnQueue(.main)
+
+    AsyncFunction("isStopAtTrackEndPending") { () -> Bool in
+        return OrpheusPlayerManager.shared.isStopAtTrackEndPending()
+    }.runOnQueue(.main)
+
     // MARK: - Downloads
 
     AsyncFunction("downloadTrack") { (track: Track) in

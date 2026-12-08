@@ -890,6 +890,15 @@ class ExpoOrpheusModule : Module() {
             return@AsyncFunction null
         }
 
+        AsyncFunction("setStopAtTrackEnd") { enabled: Boolean ->
+            OrpheusMusicService.instance?.setStopAtTrackEnd(enabled)
+            return@AsyncFunction null
+        }
+
+        AsyncFunction("isStopAtTrackEndPending") {
+            return@AsyncFunction OrpheusMusicService.instance?.isStopAtTrackEndPending() == true
+        }
+
         AsyncFunction("addToEnd") Coroutine { tracks: List<TrackRecord>, startFromId: String?, clearQueue: Boolean? ->
             addTracksToEnd(tracks, startFromId, clearQueue)
         }
