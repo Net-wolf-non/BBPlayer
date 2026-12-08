@@ -395,7 +395,9 @@ export function PlayerSlider({
 	const slider = (
 		<WavySlider
 			style={podcast ? styles.podcastSlider : styles.slider}
-			enabled={!isIOS && canSeek}
+			// 手势统一交给外层的 Pan：原生 M3 Slider 只有按在滑块圆点上才响应，
+			// 手指落在轨道其它位置根本拖不动，所以关掉它自己的输入。
+			enabled={false}
 			chapterMarkers={markers}
 			dragging={isIOS ? isNativeDragging : undefined}
 			progress={progressFraction}
@@ -433,33 +435,30 @@ export function PlayerSlider({
 					}}
 				/>
 			)}
-			{isIOS ? (
-				<GestureDetector gesture={scrubGesture}>
-					<View
-						accessible
-						accessibilityRole='adjustable'
-						accessibilityLabel='播放进度'
-						accessibilityValue={{ text: spokenPosition }}
-						accessibilityActions={[
-							{ name: 'increment' },
-							{ name: 'decrement' },
-						]}
-						onAccessibilityAction={(event) => {
-							const direction =
-								event.nativeEvent.actionName === 'increment' ? 1 : -1
+			<GestureDetector gesture={scrubGesture}>
+				<View
+					collapsable={false}
+					accessible
+					accessibilityRole='adjustable'
+					accessibilityLabel='播放进度'
+					accessibilityValue={{ text: spokenPosition }}
+					accessibilityActions={[
+						{ name: 'increment' },
+						{ name: 'decrement' },
+					]}
+					onAccessibilityAction={(event) => {
+						const direction =
+							event.nativeEvent.actionName === 'increment' ? 1 : -1
 
-							void handleSeek(direction * ACCESSIBILITY_SEEK_SECONDS, true)
-						}}
-						onLayout={(event) => {
-							sliderWidth.set(event.nativeEvent.layout.width)
-						}}
-					>
-						{slider}
-					</View>
-				</GestureDetector>
-			) : (
-				<View>{slider}</View>
-			)}
+						void handleSeek(direction * ACCESSIBILITY_SEEK_SECONDS, true)
+					}}
+					onLayout={(event) => {
+						sliderWidth.set(event.nativeEvent.layout.width)
+					}}
+				>
+					{slider}
+				</View>
+			</GestureDetector>
 			<View
 				style={[styles.timeContainer, podcast && styles.podcastTimeContainer]}
 			>
